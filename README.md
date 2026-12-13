@@ -1,18 +1,67 @@
 # my_portfolio_code
 
-## Hosted on: https://bisasuraj.github.io/my_portfolio_code
-Please give it a second to load up, It will be worth it. :)
+An interactive 3D portfolio: walk a character around a small world built with Three.js.
 
-### This is the main repo for my hosted portfolio 
+**Live:** https://bisasuraj.github.io/my_portfolio_code/ (first load takes a few seconds)
 
-This code creates a 3D character controller that can be moved around using the keyboard.
+## Controls
 
-The controller uses a finite state machine to determine its current state. The states include idle, walk, run, and dance. The controller can be switched between states by pressing the appropriate keys.
+| Input | Action |
+|---|---|
+| W / ↑, S / ↓ | Walk forward / back |
+| A / ←, D / → | Turn |
+| Shift (hold) | Run |
+| Space | Dance |
+| Click empty space | Toggle free orbit camera (mouse look) |
+| Drag a crate | Push it around (physics) |
+| On-screen joystick | Move on touch devices (landscape) |
 
-The controller also has a built-in animation system that allows it to play different animations depending on its state. For example, the controller will play a walk animation when it is in the walk state.
+## Features
 
-The code uses the three.js library to create the 3D scene and the character controller. 
+- Animation state machine (idle, walk, run, dance) with cross-fades
+- Third-person follow camera with a pointer-lock orbit mode
+- Physics with cannon-es: draggable crates and a character collider
+- 3D text and a clickable LinkedIn link
+- Character, textures and animations in one compressed 1.8 MB GLB (was 24 MB of FBX)
+- Loading screen with progress, shown until the model and all animations are ready
+- Mobile support through a virtual joystick
 
+## Stack
 
+Three.js, cannon-es, Vite, GitHub Actions → GitHub Pages
 
+## Project structure
 
+```
+src/
+├── main.js                         # Entry point
+├── core/World.js                   # Scene, physics, character and camera; game loop
+├── scene/
+│   ├── SceneSetup.js               # Renderer, camera, lights, ground
+│   └── TextElements.js             # 3D text and LinkedIn link
+├── character/
+│   ├── CharacterController.js      # Model/animation loading, movement, loading screen
+│   ├── CharacterInput.js           # Keyboard and virtual joystick
+│   └── animations/
+│       ├── FiniteStateMachine.js   # Generic FSM
+│       ├── CharacterFSM.js         # Registers the character states
+│       ├── AnimationProxy.js
+│       └── states/                 # State, Idle, Walk, Run, Dance
+├── camera/ThirdPersonCamera.js     # Follow camera and orbit mode
+└── physics/PhysicsWorld.js         # cannon-es world, crates, character collider
+public/resources/                   # character.glb (model + animations), fonts, textures
+tools/convert-character/            # How character.glb was made from the original FBX (no Blender)
+```
+
+## Run locally
+
+```bash
+npm install
+npm run dev       # dev server
+npm run build     # production build in dist/
+npm run preview   # serve the build
+```
+
+## Deploy
+
+Every push to `main` runs `.github/workflows/deploy.yml`: it builds the site and publishes `dist/` to the `release` branch, which GitHub Pages serves.

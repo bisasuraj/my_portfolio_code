@@ -9,14 +9,10 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.17",
-    "copy-webpack-plugin": "^10.2.4",
     "vite": "^7.1.6"
   },
   "dependencies": {
-    "@splinetool/loader": "^0.9.73",
     "cannon-es": "^0.20.0",
-    "three": "^0.137.5",
-    "three-orbit-controls": "^82.1.0",
-    "webpack": "^5.68.0"
+    "three": "^0.137.5"
   }
 }

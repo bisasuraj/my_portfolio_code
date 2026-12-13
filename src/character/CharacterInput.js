@@ -138,54 +138,56 @@ export class CharacterInput {
   }
 
   _onKeyDown(event) {
-    switch (event.keyCode) {
-      case 87:
-      case 38:
+    switch (event.code) {
+      case "KeyW":
+      case "ArrowUp":
         this._keys.forward = true;
         break;
-      case 65:
-      case 37:
+      case "KeyA":
+      case "ArrowLeft":
         this._keys.left = true;
         break;
-      case 83:
-      case 40:
+      case "KeyS":
+      case "ArrowDown":
         this._keys.backward = true;
         break;
-      case 68:
-      case 39:
+      case "KeyD":
+      case "ArrowRight":
         this._keys.right = true;
         break;
-      case 32:
+      case "Space":
         this._keys.space = true;
         break;
-      case 16:
+      case "ShiftLeft":
+      case "ShiftRight":
         this._keys.shift = true;
         break;
     }
   }
 
   _onKeyUp(event) {
-    switch (event.keyCode) {
-      case 87:
-      case 38:
+    switch (event.code) {
+      case "KeyW":
+      case "ArrowUp":
         this._keys.forward = false;
         break;
-      case 65:
-      case 37:
+      case "KeyA":
+      case "ArrowLeft":
         this._keys.left = false;
         break;
-      case 83:
-      case 40:
+      case "KeyS":
+      case "ArrowDown":
         this._keys.backward = false;
         break;
-      case 68:
-      case 39:
+      case "KeyD":
+      case "ArrowRight":
         this._keys.right = false;
         break;
-      case 32:
+      case "Space":
         this._keys.space = false;
         break;
-      case 16:
+      case "ShiftLeft":
+      case "ShiftRight":
         this._keys.shift = false;
         break;
     }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { CharacterInput } from './CharacterInput.js';
 import { AnimationProxy } from './animations/AnimationProxy.js';
 import { CharacterFSM } from './animations/CharacterFSM.js'; // Changed!
@@ -29,16 +30,19 @@ export class CharacterController {
   _LoadModels() {
     this._setupLoadingScreen();
 
-    const characterPath = "resources/character/character.fbx";
-    const loader = new FBXLoader();
+    // One compressed file holds the character, its textures and all four animations.
+    // Converted from the original FBX files with tools/convert-character (see its README).
+    const characterPath = "resources/character/character.glb";
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
 
     this._setupLoadingProgress(loader);
 
     loader.load(
       characterPath,
-      (fbx) => this._onCharacterLoaded(fbx),
+      (gltf) => this._onCharacterLoaded(gltf),
       undefined,
-      (err) => console.error("Failed to load character.fbx:", err)
+      (err) => console.error("Failed to load character.glb:", err)
     );
   }
 
@@ -57,7 +61,6 @@ export class CharacterController {
 _setupLoadingProgress(loader) {
   const progressBar = document.getElementById("progress-bar");
   const percentText = document.getElementById("loading-percent");
-  const loadingScreen = document.getElementById("loading-screen");
 
   loader.manager.onProgress = function (url, loaded, total) {
     const progress = (loaded / total) * 100;
@@ -65,84 +68,63 @@ _setupLoadingProgress(loader) {
     if (percentText) percentText.textContent = Math.floor(progress) + "%";
   };
 
-  loader.manager.onLoad = function () {
-    console.log("All assets loaded");
-    if (loadingScreen) {
-      loadingScreen.classList.add("hidden"); // fade out
-      setTimeout(() => loadingScreen.remove(), 1000);
-    }
-    const canvas = document.getElementsByTagName("canvas")[0];
-    if (canvas) canvas.style.display = "block";
+  // Character, fonts and textures use the default manager; animations use their own.
+  // Only hide the loading screen once BOTH are done, so the character never appears frozen.
+  this._assetsLoaded = false;
+  this._animationsLoaded = false;
+  loader.manager.onLoad = () => {
+    this._assetsLoaded = true;
+    this._tryHideLoadingScreen();
   };
 }
 
-  _onCharacterLoaded(fbx) {
-    console.log("Character FBX loaded:", fbx);
+_tryHideLoadingScreen() {
+  if (!this._assetsLoaded || !this._animationsLoaded) return;
+  const loadingScreen = document.getElementById("loading-screen");
+  if (loadingScreen) {
+    loadingScreen.classList.add("hidden"); // fade out
+    setTimeout(() => loadingScreen.remove(), 1000);
+  }
+  const canvas = document.getElementsByTagName("canvas")[0];
+  if (canvas) canvas.style.display = "block";
+}
 
-    if (fbx.children[0]) {
-      fbx.children[0].material.transparent = false;
-      console.log("Set character material to solid");
-    }
+  _onCharacterLoaded(gltf) {
+    const model = gltf.scene;
 
-    fbx.scale.setScalar(0.1);
-    console.log("Character scaled to 10% of original size");
-
-    fbx.traverse((child) => {
+    model.traverse((child) => {
       child.castShadow = true;
+      if (child.isSkinnedMesh) {
+        // glTF stores a PBR material; rebuild the original FBX Phong look exactly.
+        // The FBX specular map was a flat 56/255, so it is folded into the specular colour.
+        const old = child.material;
+        child.material = new THREE.MeshPhongMaterial({
+          name: old.name,
+          map: old.map,
+          normalMap: old.normalMap,
+          normalScale: old.normalScale,
+          color: 0xcccccc,
+          specular: new THREE.Color(0x7f7f7f).multiplyScalar(56 / 255),
+          shininess: 20,
+        });
+        old.dispose();
+        child.frustumCulled = false; // skinned meshes can be culled wrongly while animating
+      }
     });
-    console.log("Enabled shadows for character");
 
-    this._target = fbx;
+    model.scale.setScalar(0.1);
+
+    this._target = model;
     this._params.scene.add(this._target);
-    console.log("Character added to scene");
 
     this._mixer = new THREE.AnimationMixer(this._target);
-    console.log("Animation mixer created");
+    for (const clip of gltf.animations) {
+      this._animations[clip.name] = { clip, action: this._mixer.clipAction(clip) };
+    }
 
-    this._loadCharacterAnimations();
-  }
-
-  _loadCharacterAnimations() {
-    this._manager = new THREE.LoadingManager();
-    this._manager.onLoad = () => {
-      console.log("All animations loaded, setting initial state to idle");
-      this._stateMachine.SetState("idle");
-    };
-
-    const onAnimationLoad = (animName, anim) => {
-      if (!anim || !anim.animations || anim.animations.length === 0) {
-        console.error(`Animation ${animName} is empty or invalid!`);
-        return;
-      }
-
-      console.log(`Animation loaded: ${animName}`, anim);
-      
-      const clip = anim.animations[0];
-      const action = this._mixer.clipAction(clip);
-
-      this._animations[animName] = { clip, action };
-      console.log(`Animation ${animName} ready for use`);
-    };
-
-    const animLoader = new FBXLoader(this._manager);
-    console.log("Animation loader initialized");
-
-    const animFiles = [
-      { name: "walk", file: 'resources/character/walk3.fbx'},
-      { name: "run", file: "resources/character/run3.fbx" },
-      { name: "idle", file: "resources/character/idle3.fbx" },
-      { name: "dance", file: "resources/character/dance3.fbx" },
-    ];
-
-    animFiles.forEach(anim => {
-      animLoader.load(
-        anim.file,
-        (loadedAnim) => onAnimationLoad(anim.name, loadedAnim),
-        undefined,
-        (err) => console.error(`Failed to load ${anim.file}:`, err)
-      );
-    });
-    console.log("Animation loading started");
+    this._stateMachine.SetState("idle");
+    this._animationsLoaded = true;
+    this._tryHideLoadingScreen();
   }
 
   get Position() {

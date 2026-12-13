@@ -301,7 +301,8 @@ export class World {
   }
 
   _Step(timeElapsed) {
-    const timeElapsedS = timeElapsed * 0.001;
+    // Clamp so a long pause (e.g. switching tabs) doesn't teleport the character
+    const timeElapsedS = Math.min(timeElapsed * 0.001, 0.1);
 
     if (this._mixers) {
       this._mixers.forEach((mixer) => mixer.update(timeElapsedS));
