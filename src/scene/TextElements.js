@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PALETTE, color } from "./palette.js";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry";
 
@@ -21,7 +22,8 @@ export class TextElements {
 
   static _createWelcomeText(scene, font) {
     const material = new THREE.MeshBasicMaterial({
-      color: 0x67ACA2,
+      color: color(PALETTE.bodyText),
+      fog: false,
       transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide,
@@ -43,7 +45,8 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
 
   static _createInstructionText(scene, font) {
     const material = new THREE.MeshBasicMaterial({
-      color: 0x67ACA2,
+      color: color(PALETTE.bodyText),
+      fog: false,
       transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide,
@@ -73,7 +76,9 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
     });
     
     const material = new THREE.MeshPhongMaterial({
-      color: 0x504685,
+      color: color(PALETTE.nameText),
+      emissive: color(PALETTE.nameGlow),
+      fog: false,
       opacity: 0.84,
       transparent: true,
     });
@@ -88,7 +93,8 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
 static _createLinkedInSection(scene, font) {
   // Create "Check out my LinkedIn here" text
   const textMaterial = new THREE.MeshBasicMaterial({
-    color: 0x67ACA2,
+    color: color(PALETTE.bodyText),
+      fog: false,
     transparent: true,
     opacity: 0.85,
     side: THREE.DoubleSide,
@@ -114,9 +120,9 @@ static _createLinkedInSection(scene, font) {
 
   // Create radial gradient for glow effect
   const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  gradient.addColorStop(0, 'rgba(0, 160, 220, 0.8)');
-  gradient.addColorStop(0.5, 'rgba(0, 160, 220, 0.4)');
-  gradient.addColorStop(1, 'rgba(0, 160, 220, 0)');
+  gradient.addColorStop(0, `rgba(${PALETTE.linkGlow.join(', ')}, 0.8)`);
+  gradient.addColorStop(0.5, `rgba(${PALETTE.linkGlow.join(', ')}, 0.4)`);
+  gradient.addColorStop(1, `rgba(${PALETTE.linkGlow.join(', ')}, 0)`);
 
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 256, 256);
@@ -126,8 +132,10 @@ static _createLinkedInSection(scene, font) {
   // ✅ LinkedIn icon
   const textureLoader = new THREE.TextureLoader();
   const linkedInTexture = textureLoader.load("resources/linkedin.png");
+  linkedInTexture.encoding = THREE.sRGBEncoding;
 
   const iconMaterial = new THREE.MeshBasicMaterial({
+    fog: false,
     map: linkedInTexture,
     transparent: true,
     side: THREE.DoubleSide
@@ -141,6 +149,7 @@ static _createLinkedInSection(scene, font) {
 
   // ✅ Glow plane with programmatic texture
   const glowMaterial = new THREE.MeshBasicMaterial({
+    fog: false,
     map: glowTexture,
     transparent: true,
     opacity: 0,

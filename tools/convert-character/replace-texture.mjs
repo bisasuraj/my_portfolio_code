@@ -1,0 +1,11 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import fs from 'fs';
+const [, , inp, png, out] = process.argv;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.read(inp);
+const mat = doc.getRoot().listMaterials()[0];
+const tex = mat.getBaseColorTexture();
+tex.setImage(new Uint8Array(fs.readFileSync(png))).setMimeType('image/png');
+await io.write(out, doc);
+console.log('replaced base colour on', mat.getName());

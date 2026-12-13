@@ -4,6 +4,7 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera.js';
 import { SceneSetup } from '../scene/SceneSetup.js';
 import { TextElements } from '../scene/TextElements.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { SCENE_OBJECTS } from '../scene/sceneObjects.js';
 
 export class World {
   constructor() {
@@ -33,8 +34,8 @@ export class World {
     this._LoadAnimatedModel();
     TextElements.loadAndCreateText(this._scene);
 
-    // Add physics boxes in front of character
-    this._addPhysicsBoxes();
+    // Add physics objects listed in scene/sceneObjects.js
+    this._addPhysicsObjects();
 
     // Handle window resizing
     window.addEventListener("resize", () => this._OnWindowResize(), false);
@@ -52,7 +53,8 @@ export class World {
     this._hoveredObject = null;
     this._draggedBody = null;
     this._dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    this._dragPoint = new THREE.Vector3();
+    this._dragOffset = new THREE.Vector3(); // grab point -> object centre
+    this._dragTarget = null;                // where the object should go
 
     addEventListener("mousemove", (event) => {
       this._mouse.x = (event.clientX / innerWidth) * 2 - 1;
@@ -146,21 +148,21 @@ export class World {
 
     this._raycaster.setFromCamera(this._mouse, this._camera);
     const physicsObjects = this._physics.getInteractableObjects();
-    console.log("Checking drag on", physicsObjects.length, "objects");
     const intersects = this._raycaster.intersectObjects(physicsObjects, false);
-    console.log("Intersects:", intersects.length);
 
     if (intersects.length > 0) {
       const mesh = intersects[0].object;
       this._draggedBody = this._physics.getBodyFromMesh(mesh);
-      console.log("Dragging body:", this._draggedBody);
 
       if (this._draggedBody) {
         document.body.style.cursor = "grabbing";
-        // Set drag plane at the object's height
-        this._dragPlane.constant = -intersects[0].point.y;
-        this._dragPoint.copy(intersects[0].point);
-        console.log("Drag started at:", this._dragPoint);
+        // Drag along a horizontal plane at the grab height, keeping the
+        // offset between where it was grabbed and its centre
+        const hit = intersects[0].point;
+        this._dragPlane.constant = -hit.y;
+        const p = this._draggedBody.position;
+        this._dragOffset.set(p.x - hit.x, 0, p.z - hit.z);
+        this._dragTarget = null;
       }
     }
   }
@@ -172,18 +174,15 @@ export class World {
     const newPoint = new THREE.Vector3();
 
     if (this._raycaster.ray.intersectPlane(this._dragPlane, newPoint)) {
-      // Calculate force direction without modifying newPoint
-      const forceDir = new THREE.Vector3().subVectors(newPoint, this._dragPoint);
-      const force = forceDir.multiplyScalar(300);
-
-      this._physics.applyForceToBody(this._draggedBody, force);
-      this._dragPoint.copy(newPoint);
+      // Only store the target; _Step steers the object toward it every frame
+      this._dragTarget = newPoint.add(this._dragOffset);
     }
   }
 
   _endDrag() {
     if (this._draggedBody) {
       this._draggedBody = null;
+      this._dragTarget = null;
       document.body.style.cursor = "default";
     }
   }
@@ -252,32 +251,10 @@ export class World {
     this._characterBody = null;
   }
 
-  _addPhysicsBoxes() {
-    // Add a box in front of where the character starts (0, 0, 0)
-    // Position it a bit in front and to the side
-    const boxPosition = new THREE.Vector3(15, 20, 15);
-    const boxSize = new THREE.Vector3(10, 10, 10);
-
-    const boxData = this._physics.addBox(
-      boxPosition,
-      boxSize,
-      35,
-      this._scene,
-      "DON'T\nDRAG\nME"
-    );
-
-    const boxPosition2 = new THREE.Vector3(-45, 50, 15);
-    const boxSize2 = new THREE.Vector3(8, 8, 8);
-    
-    const boxData2 = this._physics.addBox(
-      boxPosition2,
-      boxSize2,
-      35,
-      this._scene,
-      "Hi again :)"
-    );
-
-    console.log("Physics boxes added:", boxData);
+  _addPhysicsObjects() {
+    for (const def of SCENE_OBJECTS) {
+      this._physics.addObject(def, this._scene);
+    }
   }
 
   _OnWindowResize() {
@@ -309,27 +286,35 @@ export class World {
     }
 
     if (this._controls) {
+      // 1. Controller works out where the character wants to go (animation + desired velocity)
       this._controls.Update(timeElapsedS);
 
-      // Create character physics body once character is loaded
+      // Create the character's physics body once the model is loaded
       if (!this._characterBody && this._controls._target) {
         this._characterBody = this._physics.addCharacterCollider(this._controls);
-        console.log("Character physics body created:", this._characterBody);
+        this._controls.usePhysicsMovement(true);
       }
 
-      // Sync character physics body with character position
+      // 2. Physics moves her at that velocity, resolving contacts with objects
       if (this._characterBody) {
-        this._physics.syncCharacterBody(this._characterBody, this._controls);
+        this._physics.driveCharacter(this._characterBody, this._controls.desiredVelocity, timeElapsedS);
       }
     }
 
+    if (this._draggedBody && this._dragTarget) {
+      this._physics.dragToward(this._draggedBody, this._dragTarget);
+    }
+
+    this._physics.update(timeElapsedS);
+
+    // 3. The visible model follows the physics body
+    if (this._characterBody) {
+      this._physics.syncCharacterFromBody(this._characterBody, this._controls);
+    }
+
+    // 4. Camera last, so it follows the final position (no jitter)
     if (this._thirdPersonCamera) {
       this._thirdPersonCamera.Update(timeElapsedS);
-    }
-
-    // Update physics simulation
-    if (this._physics) {
-      this._physics.update(timeElapsedS);
     }
   }
 }

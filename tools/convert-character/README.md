@@ -32,3 +32,15 @@ The original FBX files are kept in `source/`. They are not deployed, because Vit
    ```
 
 The mesh is never simplified, so geometry and animations are unchanged. Only the textures are resized (4096 → 2048) and compressed (WebP).
+
+## Skin tone (applied 2026-12-13)
+
+The skin was recoloured to `#B06C49` (medium warm brown) by editing the colour texture. Run this between steps 1 and 2 above:
+
+```bash
+cd tools/convert-character
+npm i --no-save @gltf-transform/core @gltf-transform/extensions
+node extract-texture.mjs character_raw.glb diffuse.png         # the GLB stores it upside down, so edit this copy, not the FBX PNG
+python3 recolor-skin.py diffuse.png diffuse_skin.png B06C49 mask.png   # any hex; check mask.png
+node replace-texture.mjs character_raw.glb diffuse_skin.png character_raw.glb
+```

@@ -18,6 +18,11 @@ export class CharacterController {
     this._velocity = new THREE.Vector3(0, 0, 0);
     this._position = new THREE.Vector3();
 
+    // When physics drives movement, Update() only fills desiredVelocity and
+    // World moves the character through the physics body.
+    this._usePhysics = false;
+    this.desiredVelocity = new THREE.Vector3();
+
     this._animations = {};
     this._input = new CharacterInput();
     this._stateMachine = new CharacterFSM(
@@ -127,6 +132,10 @@ _tryHideLoadingScreen() {
     this._tryHideLoadingScreen();
   }
 
+  usePhysicsMovement(enabled) {
+    this._usePhysics = enabled;
+  }
+
   get Position() {
     return this._position;
   }
@@ -203,13 +212,14 @@ _tryHideLoadingScreen() {
     sideways.applyQuaternion(controlObject.quaternion);
     sideways.normalize();
 
-    sideways.multiplyScalar(velocity.x * timeInSeconds);
-    forward.multiplyScalar(velocity.z * timeInSeconds);
+    sideways.multiplyScalar(velocity.x);
+    forward.multiplyScalar(velocity.z);
+    this.desiredVelocity.copy(forward).add(sideways);
 
-    controlObject.position.add(forward);
-    controlObject.position.add(sideways);
-
-    this._position.copy(controlObject.position);
+    if (!this._usePhysics) {
+      controlObject.position.addScaledVector(this.desiredVelocity, timeInSeconds);
+      this._position.copy(controlObject.position);
+    }
 
     if (this._mixer) {
       this._mixer.update(timeInSeconds);

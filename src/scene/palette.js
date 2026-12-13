@@ -1,0 +1,39 @@
+// ==========================================
+// COLOUR PALETTE — every scene colour lives here
+// ==========================================
+//
+// Built around the character's outfit: yellow trousers, cyan trim, red shoes,
+// grey top. A deep blue night is yellow's complementary colour, so she stands
+// out; the accents reuse her clothing colours so everything feels related.
+//
+// Colours are written as they should appear on screen (sRGB, like a colour
+// picker). Use color() when passing one to a three.js material, light or fog:
+// the renderer outputs sRGB, and this three.js version would otherwise treat
+// the hex as linear and show it washed out. The sky shader takes raw hex.
+
+import * as THREE from "three";
+
+export const color = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+
+export const PALETTE = {
+  // Sky gradient and the fog that blends the ground into it
+  skyTop: 0x060b1f, // deep navy
+  skyHorizon: 0x24405e, // dusky blue
+  fog: 0x24405e, // same as skyHorizon, so the far ground melts into the sky
+
+  // Lighting: cool moonlight from above, a dim violet bounce from below
+  moonLight: 0xf2f0ff, // near-neutral so her yellow stays yellow (cool light turns it olive)
+  hemiSky: 0xc9d3ec, // only slightly cool, so the fill light keeps her colours true
+  hemiGround: 0x6b6378, // soft violet bounce; too dark and her trousers turn mustard
+
+  ground: 0x263a49, // dark slate; the yellow trousers pop against it
+
+  // Text
+  nameText: 0xffd45a, // warm yellow, echoes the trousers
+  nameGlow: 0xa07812, // added on top so the name stays bright yellow at night
+  bodyText: 0x8fd8de, // soft cyan, echoes the trim
+  linkGlow: [143, 216, 222], // RGB of bodyText, for the LinkedIn glow
+
+  // Physics objects default colour (sceneObjects.js can override per object)
+  object: 0xd2654c, // soft coral, echoes the shoes
+};

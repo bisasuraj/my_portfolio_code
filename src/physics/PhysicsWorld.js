@@ -1,242 +1,253 @@
-import * as CANNON from 'cannon-es';
-import * as THREE from 'three';
+import * as CANNON from "cannon-es";
+import * as THREE from "three";
+import { PHYSICS_CONFIG } from "./physicsConfig.js";
+import { PALETTE, color } from "../scene/palette.js";
+
+// Collision groups (bit flags). The character never touches the ground plane:
+// her height is locked, so ground contacts would only add friction and jitter.
+const GROUP = { GROUND: 1, CHARACTER: 2, OBJECT: 4 };
 
 export class PhysicsWorld {
-  constructor() {
-    // Create physics world with gravity
-    this.world = new CANNON.World({
-      gravity: new CANNON.Vec3(0, -9.82, 0)
-    });
+  constructor(config = PHYSICS_CONFIG) {
+    this.config = config;
 
-    // Improve performance
+    this.world = new CANNON.World({
+      gravity: new CANNON.Vec3(0, config.gravity, 0),
+    });
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
     this.world.allowSleep = true;
+    this.world.solver.iterations = config.solverIterations;
 
-    // Store bodies and their corresponding Three.js meshes
-    this.bodies = [];
-    this.meshes = [];
+    this._setupMaterials();
 
-    // Create ground plane
+    // Each entry: { body, mesh }. Meshes are synced from bodies every frame.
+    this.objects = [];
+
     this._createGround();
   }
 
-  _createGround() {
-    const groundBody = new CANNON.Body({
-      type: CANNON.Body.STATIC,
-      shape: new CANNON.Plane()
-    });
+  // ---------- materials ----------
 
-    // Rotate to match Three.js ground plane
-    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-    this.world.addBody(groundBody);
+  _setupMaterials() {
+    this.materials = {};
+    const d = this.config.defaultContact;
+    this.world.defaultContactMaterial.friction = d.friction;
+    this.world.defaultContactMaterial.restitution = d.restitution;
+
+    for (const c of this.config.contacts) {
+      const [a, b] = c.between.map((name) => this.material(name));
+      this.world.addContactMaterial(
+        new CANNON.ContactMaterial(a, b, { friction: c.friction, restitution: c.restitution })
+      );
+    }
   }
 
-  // Add a physics box with corresponding Three.js mesh
-  addBox(position, size, mass = 1, scene, text = null) {
-    // Create Three.js mesh
-    const geometry = new THREE.BoxGeometry(size.x, size.y, size.z);
-    const material = new THREE.MeshStandardMaterial({
-      color: 0x8b4513,
-      roughness: 0.7,
-      metalness: 0.1
+  // Returns the shared material with this name, creating it on first use.
+  material(name) {
+    if (!this.materials[name]) this.materials[name] = new CANNON.Material(name);
+    return this.materials[name];
+  }
+
+  _createGround() {
+    const ground = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      shape: new CANNON.Plane(),
+      material: this.material("ground"),
+      collisionFilterGroup: GROUP.GROUND,
+      collisionFilterMask: GROUP.OBJECT,
     });
-    const mesh = new THREE.Mesh(geometry, material);
+    ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); // match Three.js ground
+    this.world.addBody(ground);
+  }
+
+  // ---------- objects ----------
+
+  // Creates one object from a sceneObjects.js entry. Returns { body, mesh }.
+  addObject(def, scene) {
+    const factory = SHAPES[def.type];
+    if (!factory) throw new Error(`Unknown physics object type: ${def.type}`);
+
+    const { shape, geometry } = factory(def);
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({ color: color(def.color ?? PALETTE.object), roughness: 0.7, metalness: 0.1 })
+    );
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.position.copy(position);
+    mesh.position.fromArray(def.position);
     scene.add(mesh);
 
-    // Add text label if provided
-    if (text) {
-      this._addTextToBox(mesh, text, scene);
-    }
+    if (def.label && def.type === "box") this._addTextToBox(mesh, def.label, def.color);
 
-    // Create Cannon.js body
-    const shape = new CANNON.Box(new CANNON.Vec3(size.x / 2, size.y / 2, size.z / 2));
     const body = new CANNON.Body({
-      mass: mass,
-      shape: shape,
-      position: new CANNON.Vec3(position.x, position.y, position.z)
+      mass: def.mass,
+      shape,
+      position: new CANNON.Vec3(...def.position),
+      material: this.material(def.material ?? "object"),
+      collisionFilterGroup: GROUP.OBJECT,
+      collisionFilterMask: GROUP.GROUND | GROUP.CHARACTER | GROUP.OBJECT,
+      // Light damping stops objects sliding or spinning forever after a push.
+      linearDamping: 0.1,
+      angularDamping: 0.1,
     });
-
-    // Add friction and restitution for realistic interaction
-    body.material = new CANNON.Material({
-      friction: 0.5,
-      restitution: 0.3
-    });
-
     this.world.addBody(body);
 
-    // Store references
-    this.bodies.push(body);
-    this.meshes.push(mesh);
-
-    return { body, mesh };
+    const entry = { body, mesh };
+    this.objects.push(entry);
+    return entry;
   }
 
-  _addTextToBox(box, text, scene) {
-    // Create canvas for text texture
-    const canvas = document.createElement('canvas');
+  _addTextToBox(box, text, hex) {
+    const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
 
-    // Draw background
-    ctx.fillStyle = '#8b4513';
+    ctx.fillStyle = "#" + new THREE.Color(hex ?? PALETTE.object).getHexString();
     ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 40px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
-    // Draw text
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 40px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Split text into lines
-    const lines = text.split('\n');
+    const lines = text.split("\n");
     const lineHeight = 50;
     const startY = 256 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, 256, startY + i * lineHeight));
 
-    lines.forEach((line, i) => {
-      ctx.fillText(line, 256, startY + i * lineHeight);
-    });
-
-    // Create texture and material
-    const texture = new THREE.CanvasTexture(canvas);
+    const labelTexture = new THREE.CanvasTexture(canvas);
+    labelTexture.encoding = THREE.sRGBEncoding; // canvas pixels are sRGB
     const textMaterial = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true
+      map: labelTexture,
+      transparent: true,
     });
 
-    // Create plane for each face of the box
-    const planeGeometry = new THREE.PlaneGeometry(box.geometry.parameters.width * 0.98, box.geometry.parameters.height * 0.98);
-
-    // Front face
-    const frontPlane = new THREE.Mesh(planeGeometry, textMaterial);
-    frontPlane.position.z = box.geometry.parameters.depth / 2 + 0.01;
-    box.add(frontPlane);
-
-    // Back face
-    const backPlane = new THREE.Mesh(planeGeometry, textMaterial);
-    backPlane.position.z = -box.geometry.parameters.depth / 2 - 0.01;
-    backPlane.rotation.y = Math.PI;
-    box.add(backPlane);
-
-    // Side faces with rotated text
-    const sidePlane1 = new THREE.Mesh(planeGeometry, textMaterial);
-    sidePlane1.position.x = box.geometry.parameters.width / 2 + 0.01;
-    sidePlane1.rotation.y = Math.PI / 2;
-    box.add(sidePlane1);
-
-    const sidePlane2 = new THREE.Mesh(planeGeometry, textMaterial);
-    sidePlane2.position.x = -box.geometry.parameters.width / 2 - 0.01;
-    sidePlane2.rotation.y = -Math.PI / 2;
-    box.add(sidePlane2);
+    const { width, height, depth } = box.geometry.parameters;
+    const plane = new THREE.PlaneGeometry(width * 0.98, height * 0.98);
+    const faces = [
+      { pos: [0, 0, depth / 2 + 0.01], rotY: 0 },
+      { pos: [0, 0, -depth / 2 - 0.01], rotY: Math.PI },
+      { pos: [width / 2 + 0.01, 0, 0], rotY: Math.PI / 2 },
+      { pos: [-width / 2 - 0.01, 0, 0], rotY: -Math.PI / 2 },
+    ];
+    for (const f of faces) {
+      const m = new THREE.Mesh(plane, textMaterial);
+      m.position.set(...f.pos);
+      m.rotation.y = f.rotY;
+      box.add(m);
+    }
   }
 
-  // Add a physics sphere for character collision
-  addCharacterCollider(character, radius = 1.2) {
-    const shape = new CANNON.Sphere(radius);
+  // ---------- character ----------
+
+  // A dynamic body made of stacked spheres. It can't tip over or move vertically;
+  // its horizontal velocity is set every frame from the character controller.
+  // Because it is a real body (not kinematic), it pushes light objects and is
+  // stopped by heavy or blocked ones.
+  addCharacterCollider(controller) {
+    const c = this.config.character;
     const body = new CANNON.Body({
-      mass: 0, // Make it kinematic
-      type: CANNON.Body.KINEMATIC,
-      shape: shape,
-      position: new CANNON.Vec3(
-        character._position.x,
-        character._position.y + radius,
-        character._position.z
-      ),
-      collisionResponse: true
+      mass: c.mass,
+      position: new CANNON.Vec3(controller._position.x, 0, controller._position.z),
+      material: this.material("character"),
+      fixedRotation: true,
+      linearFactor: new CANNON.Vec3(1, 0, 1),
+      collisionFilterGroup: GROUP.CHARACTER,
+      collisionFilterMask: GROUP.OBJECT,
+      allowSleep: false,
     });
-
-    body.material = new CANNON.Material({
-      friction: 0.3,
-      restitution: 0.0
-    });
-
+    for (const s of c.spheres) {
+      body.addShape(new CANNON.Sphere(s.radius), new CANNON.Vec3(0, s.y, 0));
+    }
     this.world.addBody(body);
-
     return body;
   }
 
-  // Update physics simulation
+  // Before stepping: accelerate the body toward the controller's desired velocity.
+  // The change per frame is capped by maxAcceleration, so her pushing force is
+  // limited (mass × maxAcceleration). Light objects get shoved; heavy ones,
+  // whose friction is stronger than that force, stop her instead.
+  driveCharacter(body, desired, dt) {
+    const maxChange = this.config.character.maxAcceleration * dt;
+    let dx = desired.x - body.velocity.x;
+    let dz = desired.z - body.velocity.z;
+    const len = Math.hypot(dx, dz);
+    if (len > maxChange) {
+      dx *= maxChange / len;
+      dz *= maxChange / len;
+    }
+    body.velocity.x += dx;
+    body.velocity.z += dz;
+    body.velocity.y = 0;
+  }
+
+  // After stepping: put the visible character where physics allowed it to go.
+  syncCharacterFromBody(body, controller) {
+    const target = controller._target;
+    if (!target) return;
+    target.position.x = body.interpolatedPosition.x;
+    target.position.z = body.interpolatedPosition.z;
+    controller._position.copy(target.position);
+  }
+
+  // ---------- stepping ----------
+
   update(deltaTime) {
-    // Step the physics world with fixed timestep
-    const fixedTimeStep = 1.0 / 60.0;
-    this.world.step(fixedTimeStep, deltaTime, 3);
+    this.world.step(this.config.fixedTimeStep, deltaTime, this.config.maxSubSteps);
 
-    // Sync Three.js meshes with Cannon.js bodies
-    for (let i = 0; i < this.bodies.length; i++) {
-      this.meshes[i].position.copy(this.bodies[i].position);
-      this.meshes[i].quaternion.copy(this.bodies[i].quaternion);
+    // Interpolated values keep motion smooth when the screen refresh rate
+    // doesn't match the fixed physics rate (e.g. 120 Hz displays).
+    for (const { body, mesh } of this.objects) {
+      mesh.position.copy(body.interpolatedPosition);
+      mesh.quaternion.copy(body.interpolatedQuaternion);
     }
   }
 
-  // Check if character can move to new position (raycast collision detection)
-  checkCharacterCollision(body, character, newPosition) {
-    // Create ray from current position to new position
-    const from = body.position;
-    const to = new CANNON.Vec3(newPosition.x, newPosition.y + 1.2, newPosition.z);
+  // ---------- mouse interaction ----------
 
-    const result = new CANNON.RaycastResult();
-    this.world.raycastClosest(from, to, {}, result);
-
-    // If ray hits something, don't allow movement
-    if (result.hasHit && result.body !== body) {
-      return false; // Collision detected
-    }
-    return true; // No collision
-  }
-
-  // Sync character physics body with character position
-  syncCharacterBody(body, character) {
-    if (character._target) {
-      // Store previous valid position
-      if (!body.previousPosition) {
-        body.previousPosition = body.position.clone();
-      }
-
-      const oldPos = body.previousPosition.clone();
-      const newPos = character._target.position;
-
-      // Check if new position would cause collision
-      const canMove = this.checkCharacterCollision(body, character, newPos);
-
-      if (canMove) {
-        // No collision - allow movement
-        body.position.x = newPos.x;
-        body.position.z = newPos.z;
-        body.position.y = newPos.y + 1.2;
-
-        // Update previous position
-        body.previousPosition.copy(body.position);
-      } else {
-        // Collision detected - snap character back to physics body position
-        character._target.position.x = body.position.x;
-        character._target.position.z = body.position.z;
-        character._position.copy(character._target.position);
-      }
-
-      // Calculate velocity for kinematic body
-      const dt = 1.0 / 60.0;
-      body.velocity.x = (body.position.x - oldPos.x) / dt;
-      body.velocity.z = (body.position.z - oldPos.z) / dt;
-      body.velocity.y = 0;
-    }
-  }
-
-  // Get interactable physics objects (for mouse interaction)
   getInteractableObjects() {
-    return this.meshes;
+    return this.objects.map((o) => o.mesh);
   }
 
-  // Apply force to a body (for dragging)
-  applyForceToBody(body, force) {
-    body.applyForce(new CANNON.Vec3(force.x, force.y, force.z), body.position);
-  }
-
-  // Get body from mesh
   getBodyFromMesh(mesh) {
-    const index = this.meshes.indexOf(mesh);
-    return index !== -1 ? this.bodies[index] : null;
+    return this.objects.find((o) => o.mesh === mesh)?.body ?? null;
+  }
+
+  // Called every frame while an object is held: steer it horizontally toward
+  // the point under the pointer. Velocity-based, so it works the same for any
+  // mass and frame rate. Gravity still acts, so it slides along the ground.
+  dragToward(body, target) {
+    if (body.mass === 0) return; // fixed objects can't be dragged
+    const { followSpeed, maxSpeed } = this.config.drag;
+    let vx = (target.x - body.position.x) * followSpeed;
+    let vz = (target.z - body.position.z) * followSpeed;
+    const len = Math.hypot(vx, vz);
+    if (len > maxSpeed) {
+      vx *= maxSpeed / len;
+      vz *= maxSpeed / len;
+    }
+    body.wakeUp();
+    body.velocity.x = vx;
+    body.velocity.z = vz;
   }
 }
+
+// ---------- shape factories ----------
+// Each returns a matching cannon-es shape and Three.js geometry.
+// To support a new type (e.g. "cylinder"), add a function here.
+const SHAPES = {
+  box(def) {
+    const [w, h, d] = def.size;
+    return {
+      shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)),
+      geometry: new THREE.BoxGeometry(w, h, d),
+    };
+  },
+  sphere(def) {
+    const r = def.size;
+    return {
+      shape: new CANNON.Sphere(r),
+      geometry: new THREE.SphereGeometry(r, 32, 16),
+    };
+  },
+};

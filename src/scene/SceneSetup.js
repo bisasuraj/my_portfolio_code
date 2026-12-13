@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PALETTE, color } from "./palette.js";
 
 export class SceneSetup {
   static createRenderer() {
@@ -32,8 +33,12 @@ export class SceneSetup {
   static createScene() {
     const scene = new THREE.Scene();
 
-    // Main directional light
-    let light = new THREE.DirectionalLight(0xffffff, 0.2);
+    // Fog blends the ground into the horizon (no hard edge). Text and the sky
+    // opt out of it so they stay readable.
+    scene.fog = new THREE.Fog(color(PALETTE.fog), 100, 450);
+
+    // Moonlight: the main light, casts the shadows
+    let light = new THREE.DirectionalLight(color(PALETTE.moonLight), 1.1);
     light.position.set(20, 100, 10);
     light.target.position.set(0, 0, 0);
 
@@ -49,16 +54,16 @@ export class SceneSetup {
     light.shadow.camera.bottom = -100;
     scene.add(light);
 
-    // Ambient light
-    light = new THREE.AmbientLight(0xffffff, 1);
+    // Soft fill: cool from the sky, dim violet bounce from the ground
+    light = new THREE.HemisphereLight(color(PALETTE.hemiSky), color(PALETTE.hemiGround), 1.15);
     scene.add(light);
 
     // Night sky gradient with richer colors
     const skyGeometry = new THREE.SphereGeometry(600, 32, 32);
     const skyMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        topColor: { value: new THREE.Color(0x000814) },    // Deep midnight blue
-        bottomColor: { value: new THREE.Color(0x1a3a52) }, // Horizon blue
+        topColor: { value: new THREE.Color(PALETTE.skyTop) },
+        bottomColor: { value: new THREE.Color(PALETTE.skyHorizon) },
         offset: { value: 33 },
         exponent: { value: 0.6 }
       },
@@ -156,9 +161,11 @@ export class SceneSetup {
 
   static createGround(scene) {
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(300, 300, 1, 1),
+      // Large enough that the fog hides its edge
+      new THREE.PlaneGeometry(2000, 2000, 1, 1),
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color(0xae9273)
+        color: color(PALETTE.ground),
+        roughness: 0.95,
       })
     );
 
