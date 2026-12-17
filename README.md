@@ -14,7 +14,8 @@ An interactive 3D portfolio: walk a character around a small world built with Th
 | Space | Dance |
 | Click empty space | Toggle free orbit camera (mouse look) |
 | Drag a crate | Push it around (physics) |
-| On-screen joystick | Move on touch devices (landscape) |
+| Touch: joystick | Walk; push fully to run |
+| Touch: swipe / pinch | Look around / zoom |
 
 ## Features
 

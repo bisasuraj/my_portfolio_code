@@ -98,12 +98,6 @@ export class CharacterInput {
       };
       container.addEventListener("pointerup", release);
       container.addEventListener("pointercancel", release);
-
-      const dance = document.getElementById("dance-button");
-      dance?.addEventListener("pointerdown", () => (this._keys.space = true));
-      for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
-        dance?.addEventListener(type, () => (this._keys.space = false));
-      }
     };
 
     trySetup();
