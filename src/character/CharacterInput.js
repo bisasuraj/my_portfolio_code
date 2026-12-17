@@ -44,97 +44,75 @@ export class CharacterInput {
         return;
       }
 
-      const maxDistance = 45; // Maximum distance the stick can move from center
-      let isDragging = false;
-      let startX = 0;
-      let startY = 0;
+      // Pointer events, tied to the one finger that grabbed the stick, so other
+      // fingers can move the camera at the same time.
+      let activePointer = null;
 
-      const updateJoystick = (clientX, clientY) => {
+      const update = (event) => {
         const rect = base.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
+        const maxDistance = rect.width * 0.33; // how far the stick travels
+        let x = event.clientX - (rect.left + rect.width / 2);
+        let y = event.clientY - (rect.top + rect.height / 2);
 
-        let deltaX = clientX - centerX;
-        let deltaY = clientY - centerY;
-
-        // Calculate distance from center
-        const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-        // Limit the stick movement to maxDistance
+        const distance = Math.hypot(x, y);
         if (distance > maxDistance) {
-          const angle = Math.atan2(deltaY, deltaX);
-          deltaX = Math.cos(angle) * maxDistance;
-          deltaY = Math.sin(angle) * maxDistance;
+          x *= maxDistance / distance;
+          y *= maxDistance / distance;
         }
 
-        // Update stick position
-        stick.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+        stick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+        this._joystickVector.x = x / maxDistance;
+        this._joystickVector.y = y / maxDistance;
 
-        // Normalize the vector (-1 to 1)
-        this._joystickVector.x = deltaX / maxDistance;
-        this._joystickVector.y = deltaY / maxDistance;
-
-        // Update movement keys based on joystick position
-        const threshold = 0.3;
-        this._keys.forward = this._joystickVector.y < -threshold;
-        this._keys.backward = this._joystickVector.y > threshold;
-        this._keys.left = this._joystickVector.x < -threshold;
-        this._keys.right = this._joystickVector.x > threshold;
+        // CharacterController turns her toward the stick, so any push is "forward".
+        // Pushing it all the way out runs.
+        const push = Math.min(distance / maxDistance, 1);
+        this._joystickActive = push > 0.25;
+        this._keys.forward = this._joystickActive;
+        this._keys.shift = push > 0.95;
       };
 
-      const resetJoystick = () => {
+      container.addEventListener("pointerdown", (event) => {
+        if (activePointer !== null) return;
+        event.preventDefault();
+        activePointer = event.pointerId;
+        container.setPointerCapture(event.pointerId);
+        stick.classList.add("active");
+        update(event);
+      });
+
+      container.addEventListener("pointermove", (event) => {
+        if (event.pointerId === activePointer) update(event);
+      });
+
+      const release = (event) => {
+        if (event.pointerId !== activePointer) return;
+        activePointer = null;
         stick.style.transform = "translate(-50%, -50%)";
         stick.classList.remove("active");
         this._joystickVector.x = 0;
         this._joystickVector.y = 0;
         this._joystickActive = false;
-
-        // Reset all movement keys
         this._keys.forward = false;
-        this._keys.backward = false;
-        this._keys.left = false;
-        this._keys.right = false;
+        this._keys.shift = false;
       };
+      container.addEventListener("pointerup", release);
+      container.addEventListener("pointercancel", release);
 
-      const onStart = (e) => {
-        e.preventDefault();
-        isDragging = true;
-        this._joystickActive = true;
-        stick.classList.add("active");
-
-        const touch = e.touches ? e.touches[0] : e;
-        updateJoystick(touch.clientX, touch.clientY);
-      };
-
-      const onMove = (e) => {
-        if (!isDragging) return;
-        e.preventDefault();
-
-        const touch = e.touches ? e.touches[0] : e;
-        updateJoystick(touch.clientX, touch.clientY);
-      };
-
-      const onEnd = (e) => {
-        if (!isDragging) return;
-        e.preventDefault();
-        isDragging = false;
-        resetJoystick();
-      };
-
-      // Touch events
-      base.addEventListener("touchstart", onStart, { passive: false });
-      stick.addEventListener("touchstart", onStart, { passive: false });
-      document.addEventListener("touchmove", onMove, { passive: false });
-      document.addEventListener("touchend", onEnd, { passive: false });
-
-      // Mouse events (for testing on desktop)
-      base.addEventListener("mousedown", onStart);
-      stick.addEventListener("mousedown", onStart);
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onEnd);
+      const dance = document.getElementById("dance-button");
+      dance?.addEventListener("pointerdown", () => (this._keys.space = true));
+      for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+        dance?.addEventListener(type, () => (this._keys.space = false));
+      }
     };
 
     trySetup();
+  }
+
+  // Stick angle in radians (0 = pushed up, positive = left), or null when idle
+  get joystickAngle() {
+    if (!this._joystickActive) return null;
+    return Math.atan2(-this._joystickVector.x, -this._joystickVector.y);
   }
 
   _onKeyDown(event) {

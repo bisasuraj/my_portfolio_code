@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
+import { IS_TOUCH } from "../core/device.js";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry";
 
@@ -52,7 +53,9 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
       side: THREE.DoubleSide,
     });
 
-    const instructions = "use Arrow keys to move\nand\nhold Shift to run";
+    const instructions = IS_TOUCH
+      ? "Stick: walk, push fully to run\nSwipe: look around\nPinch: zoom"
+      : "use Arrow keys to move\nand\nhold Shift to run";
     const shapes = font.generateShapes(instructions, 2);
     const geometry = new THREE.ShapeGeometry(shapes);
     const text = new THREE.Mesh(geometry, material);

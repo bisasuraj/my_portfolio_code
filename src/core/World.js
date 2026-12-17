@@ -75,28 +75,86 @@ export class World {
       this._handleClick();
     });
 
-    // Add touch support for mobile
-    addEventListener("touchstart", (event) => {
-      if (event.touches.length === 1) {
-        const touch = event.touches[0];
-        this._mouse.x = (touch.clientX / innerWidth) * 2 - 1;
-        this._mouse.y = -(touch.clientY / innerHeight) * 2 + 1;
+    this._setupTouch(this._threejs.domElement);
+  }
+
+  // Touch: drag a crate to move it, swipe anywhere else to orbit the camera,
+  // pinch to zoom, tap the LinkedIn icon to open it. Listening on the canvas
+  // keeps joystick and button touches out of here.
+  _setupTouch(canvas) {
+    const touches = new Map(); // pointerId -> last position
+    let dragPointer = null; // finger holding a crate
+    let tapStart = null;
+
+    const aim = (event) => {
+      this._mouse.x = (event.clientX / innerWidth) * 2 - 1;
+      this._mouse.y = -(event.clientY / innerHeight) * 2 + 1;
+    };
+    const gap = () => {
+      const [a, b] = [...touches.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      aim(event);
+      if (dragPointer === null && touches.size === 0) {
         this._startDrag();
+        if (this._draggedBody) {
+          dragPointer = event.pointerId;
+          return;
+        }
+      }
+      touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      tapStart = touches.size === 1 ? { x: event.clientX, y: event.clientY } : null;
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (event.pointerId === dragPointer) {
+        aim(event);
+        this._handleDrag();
+        return;
+      }
+      const last = touches.get(event.pointerId);
+      if (!last) return;
+
+      const before = touches.size === 2 ? gap() : 0;
+      const dx = event.clientX - last.x;
+      const dy = event.clientY - last.y;
+      last.x = event.clientX;
+      last.y = event.clientY;
+
+      if (touches.size === 1) {
+        this._thirdPersonCamera.swipe(dx, dy);
+      } else if (before > 0) {
+        this._thirdPersonCamera.pinch(gap() / before);
       }
     });
 
-    addEventListener("touchmove", (event) => {
-      if (event.touches.length === 1) {
-        const touch = event.touches[0];
-        this._mouse.x = (touch.clientX / innerWidth) * 2 - 1;
-        this._mouse.y = -(touch.clientY / innerHeight) * 2 + 1;
-        this._handleDrag(event);
+    const release = (event) => {
+      if (event.pointerId === dragPointer) {
+        dragPointer = null;
+        this._endDrag();
+      }
+      touches.delete(event.pointerId);
+    };
+    canvas.addEventListener("pointerup", (event) => {
+      const tapped =
+        touches.has(event.pointerId) &&
+        tapStart &&
+        Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y) < 10;
+      release(event);
+      if (tapped) {
+        aim(event);
+        this._openLinkUnderPointer();
       }
     });
+    canvas.addEventListener("pointercancel", release);
 
-    addEventListener("touchend", (event) => {
-      this._endDrag();
-    });
+    // Stop the browser replaying touches as mouse events (that would toggle pointer lock)
+    canvas.addEventListener("touchend", (event) => {
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
   }
 
   _checkHover() {
@@ -187,28 +245,26 @@ export class World {
     }
   }
 
+  // Opens the LinkedIn page if the pointer is on the icon. Returns true if it did.
+  _openLinkUnderPointer() {
+    this._raycaster.setFromCamera(this._mouse, this._camera);
+    const intersects = this._raycaster.intersectObjects(TextElements.getInteractableObjects(), true);
+    if (intersects.length === 0) return false;
+
+    let object = intersects[0].object;
+    while (object.parent && !object.userData.isLinkedInIcon) {
+      object = object.parent;
+    }
+    if (!object.userData.url) return false;
+
+    window.open(object.userData.url, "_blank");
+    return true;
+  }
+
   _handleClick() {
     if (!this._camera || this._mouse.x === undefined) return;
 
-    this._raycaster.setFromCamera(this._mouse, this._camera);
-    const interactables = TextElements.getInteractableObjects();
-
-    // Check if clicking on LinkedIn icon
-    if (interactables.length > 0) {
-      const intersects = this._raycaster.intersectObjects(interactables, true);
-
-      if (intersects.length > 0) {
-        let object = intersects[0].object;
-        while (object.parent && !object.userData.isLinkedInIcon) {
-          object = object.parent;
-        }
-
-        if (object.userData.isLinkedInIcon && object.userData.url) {
-          window.open(object.userData.url, "_blank");
-          return; // Don't enable camera if clicking on icon
-        }
-      }
-    }
+    if (this._openLinkUnderPointer()) return; // Don't enable camera if clicking on icon
 
     // Check if clicking on physics objects
     const physicsObjects = this._physics.getInteractableObjects();

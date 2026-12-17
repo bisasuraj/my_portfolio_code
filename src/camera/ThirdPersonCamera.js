@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { IS_TOUCH } from "../core/device.js";
 
 
 
@@ -25,6 +26,8 @@ export class ThirdPersonCamera {
     this._azimuthAngle = 160;
     this._polarAngle = Math.PI / 3;
     this._distance = 35;
+    this._zoom = 1; // pinch zoom on touch screens
+    this._touchSensitivity = 0.006; // radians per CSS pixel swiped
 
     // Mouse tracking for orbital camera
     this._mouseSensitivity = 0.002;
@@ -122,14 +125,32 @@ export class ThirdPersonCamera {
     const deltaX = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
     const deltaY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
 
-    // Update angles based on mouse movement
-    this._azimuthAngle -= deltaX * this._mouseSensitivity;
-    this._polarAngle -= deltaY * this._mouseSensitivity;
+    this._rotate(deltaX * this._mouseSensitivity, deltaY * this._mouseSensitivity);
+  }
 
-    // Clamp polar angle to prevent camera from flipping upside down
-    // Allow full 360° rotation but prevent going too far up or down
-    const minPolarAngle = 0.1; // Nearly straight up
-    const maxPolarAngle = Math.PI - 0.1; // Nearly straight down
+  // One-finger swipe (called from World.js), in CSS pixels
+  swipe(deltaX, deltaY) {
+    this._rotate(deltaX * this._touchSensitivity, deltaY * this._touchSensitivity);
+  }
+
+  // Two-finger pinch: scale > 1 means the fingers moved apart (zoom in)
+  pinch(scale) {
+    this._zoom = Math.max(0.5, Math.min(2, this._zoom / scale));
+  }
+
+  // Portrait screens are narrow, so stand further back to fit the same scene
+  get _viewDistance() {
+    const portrait = IS_TOUCH && this._camera.aspect < 1;
+    return this._distance * this._zoom * (portrait ? 2.1 : 1);
+  }
+
+  _rotate(azimuth, polar) {
+    this._azimuthAngle -= azimuth;
+    this._polarAngle -= polar;
+
+    // Stop just short of straight above, and just above the ground
+    const minPolarAngle = 0.1;
+    const maxPolarAngle = 1.5;
     this._polarAngle = Math.max(minPolarAngle, Math.min(maxPolarAngle, this._polarAngle));
 
     // Wrap azimuth angle to keep it in reasonable range
@@ -148,9 +169,10 @@ export class ThirdPersonCamera {
     if (!characterPos) return;
 
     // Calculate camera position based on spherical coordinates
-    const x = this._distance * Math.sin(this._polarAngle) * Math.sin(this._azimuthAngle);
-    const y = this._distance * Math.cos(this._polarAngle);
-    const z = this._distance * Math.sin(this._polarAngle) * Math.cos(this._azimuthAngle);
+    const distance = this._viewDistance;
+    const x = distance * Math.sin(this._polarAngle) * Math.sin(this._azimuthAngle);
+    const y = distance * Math.cos(this._polarAngle);
+    const z = distance * Math.sin(this._polarAngle) * Math.cos(this._azimuthAngle);
 
     // Apply smooth interpolation for camera movement
     const targetPosition = new THREE.Vector3(

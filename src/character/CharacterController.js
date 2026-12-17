@@ -199,6 +199,15 @@ _tryHideLoadingScreen() {
       rotation.multiply(quaternion);
     }
 
+    // Joystick: turn her toward where the stick points, as seen by the camera
+    const stickAngle = this._input.joystickAngle;
+    if (stickAngle !== null && this._stateMachine._currentState.Name != "dance") {
+      const view = this._params.camera.getWorldDirection(new THREE.Vector3());
+      axis.set(0, 1, 0);
+      quaternion.setFromAxisAngle(axis, Math.atan2(view.x, view.z) + stickAngle);
+      rotation.slerp(quaternion, 1 - Math.exp(-10 * timeInSeconds));
+    }
+
     controlObject.quaternion.copy(rotation);
 
     const oldPosition = new THREE.Vector3();
