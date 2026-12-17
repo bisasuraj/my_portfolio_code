@@ -49,14 +49,9 @@
         touch-action: none;
       }
 
-      #dance-button {
-        display: none;
-      }
-
       /* Show touch controls only on phones/tablets */
       @media (pointer: coarse) {
-        #joystick-container,
-        #dance-button {
+        #joystick-container {
           display: block;
         }
       }
@@ -90,29 +85,8 @@
       #joystick-stick.active {
         background: rgba(100, 200, 255, 0.9);
       }
-
-      #dance-button {
-        position: fixed;
-        bottom: calc(30px + env(safe-area-inset-bottom));
-        right: calc(24px + env(safe-area-inset-right));
-        width: 72px;
-        height: 72px;
-        border-radius: 50%;
-        border: 3px solid rgba(255, 255, 255, 0.5);
-        background: rgba(255, 255, 255, 0.2);
-        color: white;
-        font: 600 0.95rem Arial, sans-serif;
-        z-index: 1000;
-        touch-action: none;
-        user-select: none;
-        -webkit-user-select: none;
-      }
-
-      #dance-button:active {
-        background: rgba(100, 200, 255, 0.6);
-      }
     </style>
-    <script type="module" crossorigin src="/my_portfolio_code/assets/index-BzmmnHAi.js"></script>
+    <script type="module" crossorigin src="/my_portfolio_code/assets/index-B_zIGLjH.js"></script>
     <link rel="stylesheet" crossorigin href="/my_portfolio_code/assets/index-beY_5Ctn.css">
   </head>
   <body>
@@ -132,8 +106,6 @@
       <div id="joystick-base"></div>
       <div id="joystick-stick"></div>
     </div>
-
-    <button id="dance-button" type="button">Dance</button>
 
     <!-- Three.js Canvas -->
     <canvas id="bg"></canvas>
