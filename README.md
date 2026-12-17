@@ -43,6 +43,7 @@ src/
 │   ├── House.js                    # Small Indian house she can walk into
 │   ├── HouseInterior.js            # Furniture and picture frames
 │   ├── NameLetters.js              # My name as physics letters
+│   ├── Yard.js                     # Path, oil lamps, well, trees, grass, fireflies
 │   ├── WelcomeSign.js              # Wooden sign near the start
 │   ├── toon.js                     # Shared anime-style shading
 │   └── TextElements.js             # Floating text and LinkedIn link

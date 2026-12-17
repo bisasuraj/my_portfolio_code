@@ -62,4 +62,15 @@ export const PALETTE = {
     weave: ["#e8d9b0", "#b89a62"],
     canvas: 0xd9cdb0, // empty pictures
   },
+
+  // Yard (Yard.js)
+  yard: {
+    stone: 0x8f97a3,
+    darkStone: 0x6c7482,
+    rope: 0xcbb285,
+    water: 0x2b5a78,
+    leaves: [0x2f6b52, 0x3f8560, 0x5a9e68], // underside to top
+    grass: [0x3f7f66, 0x4d8f6a, 0x35705f],
+    flowers: [0xffd45a, 0xf08a6b, 0xf7f3e8],
+  },
 };
