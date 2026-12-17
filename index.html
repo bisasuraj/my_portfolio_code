@@ -2,33 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="Personal portfolio showcasing my work and projects" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="screen-orientation" content="landscape" />
     <link rel="icon" type="image/svg+xml" href="/my_portfolio_code/assets/favicon-OtBKyZol.svg" />
     <title>My Portfolio</title>
     <style>
-      @media screen and (orientation: portrait) and (max-width: 768px) {
-        body::before {
-          content: "Please rotate your device to Landscape mode";
-          position: fixed;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          background: rgba(0, 0, 0, 0.95);
-          color: white;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 9999;
-          font-size: 1.5rem;
-          text-align: center;
-          padding: 2rem;
-        }
-      }
-
       body {
         margin: 0;
         padding: 0;
@@ -62,24 +41,31 @@
       #joystick-container {
         display: none;
         position: fixed;
-        bottom: 20px;
-        left: 20px;
-        width: 150px;
-        height: 150px;
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        left: calc(20px + env(safe-area-inset-left));
+        width: 130px;
+        height: 130px;
         z-index: 1000;
+        touch-action: none;
       }
 
-      /* Show joystick only on mobile/tablet */
-      @media (max-width: 768px), (pointer: coarse) {
-        #joystick-container {
+      #dance-button {
+        display: none;
+      }
+
+      /* Show touch controls only on phones/tablets */
+      @media (pointer: coarse) {
+        #joystick-container,
+        #dance-button {
           display: block;
         }
       }
 
       #joystick-base {
         position: absolute;
-        width: 150px;
-        height: 150px;
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
         border-radius: 50%;
         background: rgba(255, 255, 255, 0.2);
         border: 3px solid rgba(255, 255, 255, 0.5);
@@ -88,8 +74,9 @@
 
       #joystick-stick {
         position: absolute;
-        width: 60px;
-        height: 60px;
+        box-sizing: border-box;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         background: rgba(255, 255, 255, 0.8);
         border: 3px solid rgba(255, 255, 255, 1);
@@ -103,9 +90,30 @@
       #joystick-stick.active {
         background: rgba(100, 200, 255, 0.9);
       }
+
+      #dance-button {
+        position: fixed;
+        bottom: calc(30px + env(safe-area-inset-bottom));
+        right: calc(24px + env(safe-area-inset-right));
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, 0.5);
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        font: 600 0.95rem Arial, sans-serif;
+        z-index: 1000;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      #dance-button:active {
+        background: rgba(100, 200, 255, 0.6);
+      }
     </style>
-    <script type="module" crossorigin src="/my_portfolio_code/assets/index-gUipwNw2.js"></script>
-    <link rel="stylesheet" crossorigin href="/my_portfolio_code/assets/index-CIewlsL6.css">
+    <script type="module" crossorigin src="/my_portfolio_code/assets/index-BzmmnHAi.js"></script>
+    <link rel="stylesheet" crossorigin href="/my_portfolio_code/assets/index-beY_5Ctn.css">
   </head>
   <body>
     <!-- Loading Screen -->
@@ -124,6 +132,8 @@
       <div id="joystick-base"></div>
       <div id="joystick-stick"></div>
     </div>
+
+    <button id="dance-button" type="button">Dance</button>
 
     <!-- Three.js Canvas -->
     <canvas id="bg"></canvas>
