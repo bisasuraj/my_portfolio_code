@@ -34,6 +34,11 @@ export class ThirdPersonCamera {
     this._followDelay = 1.5; // seconds to leave the view alone after mouse look
     this._sinceMouseLook = Infinity;
 
+    this.followPaused = false; // set by World.js where there's no room to swing
+
+    // Fixed view (rooms): { position, direction } or null for the normal camera
+    this._fixedView = null;
+
     // Mouse tracking for orbital camera
     this._mouseSensitivity = 0.002;
     this._isPointerLocked = false;
@@ -141,6 +146,7 @@ export class ThirdPersonCamera {
 
   // Two-finger pinch: scale > 1 means the fingers moved apart (zoom in)
   pinch(scale) {
+    if (this._fixedView) return;
     this._zoom = Math.max(0.5, Math.min(2, this._zoom / scale));
   }
 
@@ -150,7 +156,29 @@ export class ThirdPersonCamera {
     return this._distance * this._zoom * (portrait ? 2.1 : 1);
   }
 
+  // Switch to a fixed view, or back to the normal camera with null. Both are
+  // cuts, and the normal camera starts out looking the same way as the fixed
+  // one did, so "away from the camera" never flips while she is walking.
+  setFixedView(view) {
+    if (view === this._fixedView) return;
+    if (!view) {
+      const { direction } = this._fixedView;
+      this._azimuthAngle = Math.atan2(-direction.x, -direction.z);
+      this._polarAngle = Math.PI / 3;
+      this._sinceMouseLook = Infinity;
+    }
+    this._fixedView = view;
+    this._cut = true; // the next Update jumps instead of gliding
+  }
+
+  // Which way is "up" on the joystick: the direction the camera looks, as a turn around y
+  get heading() {
+    const view = this._fixedView?.direction ?? this._camera.getWorldDirection(new THREE.Vector3());
+    return Math.atan2(view.x, view.z);
+  }
+
   _rotate(azimuth, polar) {
+    if (this._fixedView) return;
     this._azimuthAngle -= azimuth;
     this._polarAngle -= polar;
 
@@ -168,6 +196,7 @@ export class ThirdPersonCamera {
   // you can still look at her from any side when she stands still.
   _followBehind(timeElapsed) {
     this._sinceMouseLook += timeElapsed;
+    if (this.followPaused) return;
     if (this._sinceMouseLook < this._followDelay || !this._params.target.isKeyboardSteering) return;
 
     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(this._params.target.Rotation);
@@ -176,6 +205,36 @@ export class ThirdPersonCamera {
     const difference = behind - this._azimuthAngle;
     const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
     this._azimuthAngle += turn * (1 - Math.exp(-this._followSpeed * timeElapsed));
+  }
+
+  // Turns on the spot to keep her in view, aiming a little ahead of her
+  _updateFixedView(characterPos, timeElapsed) {
+    const { position, direction } = this._fixedView;
+    const aim = new THREE.Vector3(0, 9, 5).applyQuaternion(this._params.target.Rotation).add(characterPos);
+
+    // Never aim straight down or behind the camera, or the picture would spin
+    const minAhead = 9;
+    const ahead = aim.clone().sub(position).dot(direction);
+    if (ahead < minAhead) aim.addScaledVector(direction, minAhead - ahead);
+
+    const t = this._cut ? 1 : 1 - Math.exp(-5 * timeElapsed);
+    this._cut = false;
+    this._currentLookat.lerp(aim, t);
+    this._camera.position.copy(position);
+    this._camera.lookAt(this._currentLookat);
+  }
+
+  // Pulls the camera in front of any wall between it and her
+  _avoidWalls(characterPos) {
+    const head = new THREE.Vector3(0, 12, 0).add(characterPos);
+    const distance = this._params.walls.distanceToWall(head, this._currentPosition);
+    if (distance === null) return;
+
+    const direction = this._currentPosition.clone().sub(head).normalize();
+    const room = Math.max(distance - 1, 0);
+    this._camera.position.copy(head).addScaledVector(direction, room);
+    // Very close: rise above her, rather than looking through her head
+    this._camera.position.y += Math.max(0, 12 - room) * 0.8;
   }
 
   Update(timeElapsed) {
@@ -187,6 +246,11 @@ export class ThirdPersonCamera {
     // Always use orbital camera
     const characterPos = this._params.target.Position;
     if (!characterPos) return;
+
+    if (this._fixedView) {
+      this._updateFixedView(characterPos, timeElapsed);
+      return;
+    }
 
     this._followBehind(timeElapsed);
 
@@ -210,11 +274,13 @@ export class ThirdPersonCamera {
     const lookAtTarget = characterPos.clone().add(lookAtOffset);
 
     // Smooth camera movement
-    const t = 1.0 - Math.pow(0.001, timeElapsed);
+    const t = this._cut ? 1 : 1.0 - Math.pow(0.001, timeElapsed);
+    this._cut = false;
     this._currentPosition.lerp(targetPosition, t);
     this._currentLookat.lerp(lookAtTarget, t);
 
     this._camera.position.copy(this._currentPosition);
+    this._avoidWalls(characterPos);
     this._camera.lookAt(this._currentLookat);
   }
 

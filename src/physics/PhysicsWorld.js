@@ -5,7 +5,8 @@ import { PALETTE, color } from "../scene/palette.js";
 
 // Collision groups (bit flags). The character never touches the ground plane:
 // her height is locked, so ground contacts would only add friction and jitter.
-const GROUP = { GROUND: 1, CHARACTER: 2, OBJECT: 4 };
+// WALL is anything fixed that should also stop the camera seeing through it.
+const GROUP = { GROUND: 1, CHARACTER: 2, OBJECT: 4, WALL: 8 };
 
 export class PhysicsWorld {
   constructor(config = PHYSICS_CONFIG) {
@@ -86,7 +87,7 @@ export class PhysicsWorld {
       position: new CANNON.Vec3(...def.position),
       material: this.material(def.material ?? "object"),
       collisionFilterGroup: GROUP.OBJECT,
-      collisionFilterMask: GROUP.GROUND | GROUP.CHARACTER | GROUP.OBJECT,
+      collisionFilterMask: GROUP.GROUND | GROUP.CHARACTER | GROUP.OBJECT | GROUP.WALL,
       // Light damping stops objects sliding or spinning forever after a push.
       linearDamping: 0.1,
       angularDamping: 0.1,
@@ -96,6 +97,35 @@ export class PhysicsWorld {
     const entry = { body, mesh };
     this.objects.push(entry);
     return entry;
+  }
+
+  // An invisible fixed box, for scenery that draws itself (see House.js).
+  // blocksView: false for thin things the camera may look past, like pillars.
+  addFixedBox({ size, position, quaternion, blocksView = true }) {
+    const [w, h, d] = size;
+    const body = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)),
+      material: this.material("object"),
+      collisionFilterGroup: blocksView ? GROUP.WALL : GROUP.OBJECT,
+      collisionFilterMask: GROUP.CHARACTER | GROUP.OBJECT,
+    });
+    body.position.copy(position);
+    body.quaternion.copy(quaternion);
+    this.world.addBody(body);
+    return body;
+  }
+
+  // Distance from one point toward another until a wall, or null if it's clear
+  distanceToWall(from, to) {
+    const result = new CANNON.RaycastResult();
+    const hit = this.world.raycastClosest(
+      new CANNON.Vec3(from.x, from.y, from.z),
+      new CANNON.Vec3(to.x, to.y, to.z),
+      { collisionFilterMask: GROUP.WALL, skipBackfaces: true },
+      result
+    );
+    return hit ? result.distance : null;
   }
 
   _addTextToBox(box, text, hex) {
@@ -154,7 +184,7 @@ export class PhysicsWorld {
       fixedRotation: true,
       linearFactor: new CANNON.Vec3(1, 0, 1),
       collisionFilterGroup: GROUP.CHARACTER,
-      collisionFilterMask: GROUP.OBJECT,
+      collisionFilterMask: GROUP.OBJECT | GROUP.WALL,
       allowSleep: false,
     });
     for (const s of c.spheres) {

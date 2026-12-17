@@ -40,6 +40,7 @@ src/
 ├── core/World.js                   # Scene, physics, character and camera; game loop
 ├── scene/
 │   ├── SceneSetup.js               # Renderer, camera, lights, ground
+│   ├── House.js                    # Small Indian house she can walk into
 │   ├── NameLetters.js              # My name as physics letters
 │   └── TextElements.js             # Floating text and LinkedIn link
 ├── character/

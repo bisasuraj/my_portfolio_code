@@ -36,4 +36,20 @@ export const PALETTE = {
 
   // Physics objects default colour (sceneObjects.js can override per object)
   object: 0xd2654c, // soft coral, echoes the shoes
+
+  // House (House.js)
+  house: {
+    wall: 0xf0dfb8, // limewashed cream
+    band: 0xa8503b, // red oxide
+    floor: 0x9a4a38, // red oxide floor
+    wood: 0x9a6238,
+    darkWood: 0x6b3f22,
+    ridge: 0x9c4735,
+    tiles: ["#c4614a", "#b9573f", "#cf6f55", "#bd5c48"], // terracotta
+    tileGap: "#8a3d2c",
+    brass: 0xe2b84e,
+    glow: 0xffcf70, // lamp and windows
+    light: 0xffb45c, // the light they give off
+    muggu: 0xf7f3e8, // rice flour
+  },
 };

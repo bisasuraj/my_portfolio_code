@@ -4,6 +4,7 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera.js';
 import { SceneSetup } from '../scene/SceneSetup.js';
 import { TextElements } from '../scene/TextElements.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { House } from '../scene/House.js';
 import { NameLetters } from '../scene/NameLetters.js';
 import { SCENE_OBJECTS } from '../scene/sceneObjects.js';
 
@@ -33,6 +34,7 @@ export class World {
 
     // Load character and environment
     this._LoadAnimatedModel();
+    this._house = new House(this._scene, this._physics);
     TextElements.loadAndCreateText(this._scene, (font) => {
       this._nameLetters = new NameLetters(this._scene, this._physics, font);
     });
@@ -303,6 +305,7 @@ export class World {
       camera: this._camera,
       target: this._controls,
       canvas: this._threejs.domElement, // Pass the canvas for pointer lock
+      walls: this._physics,
     });
 
     // Add character physics collider after character is loaded
@@ -345,6 +348,8 @@ export class World {
     }
 
     if (this._controls) {
+      if (this._thirdPersonCamera) this._controls.cameraHeading = this._thirdPersonCamera.heading;
+
       // 1. Controller works out where the character wants to go (animation + desired velocity)
       this._controls.Update(timeElapsedS);
 
@@ -370,10 +375,16 @@ export class World {
     // 3. The visible model follows the physics body
     if (this._characterBody) {
       this._physics.syncCharacterFromBody(this._characterBody, this._controls);
+      SceneSetup.moveShadowsTo(this._scene, this._characterBody.position);
     }
 
     // 4. Camera last, so it follows the final position (no jitter)
     if (this._thirdPersonCamera) {
+      if (this._characterBody) {
+        const position = this._controls.Position;
+        this._thirdPersonCamera.setFixedView(this._house.updateView(position));
+        this._thirdPersonCamera.followPaused = this._house.isOnVeranda(position);
+      }
       this._thirdPersonCamera.Update(timeElapsedS);
     }
   }

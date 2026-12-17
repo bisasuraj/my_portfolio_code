@@ -31,6 +31,17 @@ export class SceneSetup {
     return camera;
   }
 
+  // Shadows only cover 100 units around the moon's target, so keep it on her.
+  // Moves in whole steps; sliding smoothly would make shadow edges shimmer.
+  static moveShadowsTo(scene, position) {
+    const moon = scene.getObjectByName("moon");
+    const step = 10;
+    const x = Math.round(position.x / step) * step;
+    const z = Math.round(position.z / step) * step;
+    moon.target.position.set(x, 0, z);
+    moon.position.set(x + 20, 100, z + 10);
+  }
+
   static createScene() {
     const scene = new THREE.Scene();
 
@@ -53,7 +64,8 @@ export class SceneSetup {
     light.shadow.camera.right = -100;
     light.shadow.camera.top = 100;
     light.shadow.camera.bottom = -100;
-    scene.add(light);
+    light.name = "moon";
+    scene.add(light, light.target);
 
     // Soft fill: cool from the sky, dim violet bounce from the ground
     light = new THREE.HemisphereLight(color(PALETTE.hemiSky), color(PALETTE.hemiGround), 1.15);
