@@ -29,6 +29,11 @@ export class ThirdPersonCamera {
     this._zoom = 1; // pinch zoom on touch screens
     this._touchSensitivity = 0.006; // radians per CSS pixel swiped
 
+    // Auto-follow: swing round behind her while she is steered with the keyboard
+    this._followSpeed = 2.5; // higher = catches up faster, per second
+    this._followDelay = 1.5; // seconds to leave the view alone after mouse look
+    this._sinceMouseLook = Infinity;
+
     // Mouse tracking for orbital camera
     this._mouseSensitivity = 0.002;
     this._isPointerLocked = false;
@@ -126,6 +131,7 @@ export class ThirdPersonCamera {
     const deltaY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
 
     this._rotate(deltaX * this._mouseSensitivity, deltaY * this._mouseSensitivity);
+    this._sinceMouseLook = 0;
   }
 
   // One-finger swipe (called from World.js), in CSS pixels
@@ -158,6 +164,20 @@ export class ThirdPersonCamera {
     if (this._azimuthAngle < -Math.PI * 2) this._azimuthAngle += Math.PI * 2;
   }
 
+  // Eases the camera round to behind her. Only while she is being steered, so
+  // you can still look at her from any side when she stands still.
+  _followBehind(timeElapsed) {
+    this._sinceMouseLook += timeElapsed;
+    if (this._sinceMouseLook < this._followDelay || !this._params.target.isKeyboardSteering) return;
+
+    const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(this._params.target.Rotation);
+    const behind = Math.atan2(-facing.x, -facing.z);
+    // Shortest way round, between -PI and PI
+    const difference = behind - this._azimuthAngle;
+    const turn = Math.atan2(Math.sin(difference), Math.cos(difference));
+    this._azimuthAngle += turn * (1 - Math.exp(-this._followSpeed * timeElapsed));
+  }
+
   Update(timeElapsed) {
     // Check if character loaded and angles not initialized yet
     if (this._distance === 30 && this._params.target && this._params.target.Position) {
@@ -167,6 +187,8 @@ export class ThirdPersonCamera {
     // Always use orbital camera
     const characterPos = this._params.target.Position;
     if (!characterPos) return;
+
+    this._followBehind(timeElapsed);
 
     // Calculate camera position based on spherical coordinates
     const distance = this._viewDistance;

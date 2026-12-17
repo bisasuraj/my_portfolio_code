@@ -147,6 +147,12 @@ _tryHideLoadingScreen() {
     return this._target.quaternion;
   }
 
+  // True while she is walked or turned with the keyboard
+  get isKeyboardSteering() {
+    const { forward, backward, left, right } = this._input._keys;
+    return this._input.joystickAngle === null && (forward || backward || left || right);
+  }
+
   Update(timeInSeconds) {
     if (!this._stateMachine._currentState) {
       return;
