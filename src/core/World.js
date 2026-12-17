@@ -4,6 +4,7 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera.js';
 import { SceneSetup } from '../scene/SceneSetup.js';
 import { TextElements } from '../scene/TextElements.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { WelcomeSign } from '../scene/WelcomeSign.js';
 import { House } from '../scene/House.js';
 import { NameLetters } from '../scene/NameLetters.js';
 import { SCENE_OBJECTS } from '../scene/sceneObjects.js';
@@ -35,6 +36,7 @@ export class World {
     // Load character and environment
     this._LoadAnimatedModel();
     this._house = new House(this._scene, this._physics);
+    new WelcomeSign(this._scene, this._physics);
     TextElements.loadAndCreateText(this._scene, (font) => {
       this._nameLetters = new NameLetters(this._scene, this._physics, font);
     });

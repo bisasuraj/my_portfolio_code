@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
+import { toon } from "./toon.js";
+import { HouseInterior } from "./HouseInterior.js";
 
 // ==========================================
 // SMALL SOUTH INDIAN HOUSE
@@ -22,7 +24,6 @@ const INDOOR_CAMERA = { y: 23.5, fromFrontWall: 2.5 };
 const THRESHOLD = { enter: 11, leave: 6 };
 
 const SEGMENTS = 14;
-const NIGHT = 0.5; // darkens the painted colours, so the lamps stand out
 
 export class House {
   constructor(scene, physics) {
@@ -32,7 +33,7 @@ export class House {
     this.group.position.set(PLACE.x, 0, PLACE.z);
     this.group.rotation.y = PLACE.facing;
     this.group.updateMatrixWorld();
-    this._materials = this._createMaterials();
+    this.materials = this._createMaterials();
 
     this._buildWalls();
     this._buildWindows();
@@ -40,6 +41,7 @@ export class House {
     this._buildVeranda();
     this._buildLamp();
     this._buildMuggu();
+    this.interior = new HouseInterior(this, ROOM); // furniture and picture frames
 
     this._indoorView = {
       position: this.group.localToWorld(
@@ -72,13 +74,7 @@ export class House {
     return Math.abs(x) < ROOM.width / 2 + ROOF.overhang && z > ROOM.depth / 2 - THRESHOLD.enter && z < front;
   }
 
-  // Toon shading: light falls in three flat bands, like a drawn background
   _createMaterials() {
-    const bands = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
-    bands.needsUpdate = true;
-    const toon = (hex, extra = {}) =>
-      new THREE.MeshToonMaterial({ color: color(hex).multiplyScalar(NIGHT), gradientMap: bands, ...extra });
-
     const h = PALETTE.house;
     const tiles = this._createTileTexture();
     return {
@@ -122,7 +118,7 @@ export class House {
 
   _buildWalls() {
     const { width, depth, height, wall } = ROOM;
-    const m = this._materials;
+    const m = this.materials;
     const sideWidth = (width - DOOR.width) / 2; // front wall, either side of the door
     const sideX = (DOOR.width + sideWidth) / 2;
 
@@ -161,7 +157,7 @@ export class House {
   }
 
   _buildWindows() {
-    const m = this._materials;
+    const m = this.materials;
     const size = { w: 10, h: 10, y: 13 };
     const front = ROOM.depth / 2 + ROOM.wall / 2;
     const side = ROOM.width / 2 + ROOM.wall / 2;
@@ -249,7 +245,7 @@ export class House {
     });
     geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     geometry.computeVertexNormals();
-    this._add(geometry, this._materials.tiles, 0, 0, 0);
+    this._add(geometry, this.materials.tiles, 0, 0, 0);
   }
 
   // A round beam between two points (ridges, eave edges)
@@ -265,7 +261,7 @@ export class House {
   }
 
   _buildRoof() {
-    const m = this._materials;
+    const m = this.materials;
     const y = ROOM.height - 0.5;
     const top = y + ROOF.rise;
     const x = ROOM.width / 2 + ROOF.overhang;
@@ -294,7 +290,7 @@ export class House {
   // ---------- veranda ----------
 
   _buildVeranda() {
-    const m = this._materials;
+    const m = this.materials;
     const wallZ = ROOM.depth / 2;
     const z = wallZ + VERANDA.depth + VERANDA.overhang;
     const x = ROOM.width / 2 + ROOF.overhang;
@@ -326,7 +322,7 @@ export class House {
 
   // A hanging brass lamp by the door, and the warm light that spills outside
   _buildLamp() {
-    const m = this._materials;
+    const m = this.materials;
     const z = ROOM.depth / 2 + 7;
     this._add(new THREE.CylinderGeometry(0.12, 0.12, 4, 6), m.brass, 0, 21, z);
     this._add(new THREE.ConeGeometry(1.6, 1.4, SEGMENTS), m.brass, 0, 19.2, z);
@@ -336,7 +332,7 @@ export class House {
     const outside = new THREE.PointLight(glow, 1.5, 70, 1.5);
     outside.position.set(0, 15, z + 3);
     const inside = new THREE.PointLight(glow, 1.3, 60, 1.3);
-    inside.position.set(0, 19, 0);
+    inside.position.set(0, 18, -6);
     this.group.add(outside, inside);
   }
 

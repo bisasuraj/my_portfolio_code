@@ -13,35 +13,11 @@ export class TextElements {
 
     loader.load("resources/font/optimer_bold.typeface.json", (font3d) => {
       loader.load("resources/font/helvetiker_regular.typeface.json", (font) => {
-        TextElements._createWelcomeText(scene, font);
         TextElements._createInstructionText(scene, font);
         onNameFont(font3d);
         TextElements._createLinkedInSection(scene, font);
       });
     });
-  }
-
-  static _createWelcomeText(scene, font) {
-    const material = new THREE.MeshBasicMaterial({
-      color: color(PALETTE.bodyText),
-      fog: false,
-      transparent: true,
-      opacity: 0.8,
-      side: THREE.DoubleSide,
-    });
-const message = "Welcome I’m thrilled to have you here! \n\n" +
-                "I’m a full-stack software engineer with hands-on experience building scalable, user-focused solutions. \n\n" +
-                "Currently at KAL, I work on complex C# systems for global ATM software, where I’ve streamlined debugging, improved testing, and delivered efficient solutions to recurring client issues. \n\n" +
-                "Beyond my professional work, I enjoy swimming, cooking, and really enjoyed working on this project. \n\n";  
-
-
-    const shapes = font.generateShapes(message, 6);
-    const geometry = new THREE.ShapeGeometry(shapes);
-    const text = new THREE.Mesh(geometry, material);
-
-    text.rotateY(110);
-    text.position.set(380, 150, 360);
-    scene.add(text);
   }
 
   static _createInstructionText(scene, font) {

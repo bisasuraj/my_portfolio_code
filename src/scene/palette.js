@@ -51,5 +51,15 @@ export const PALETTE = {
     glow: 0xffcf70, // lamp and windows
     light: 0xffb45c, // the light they give off
     muggu: 0xf7f3e8, // rice flour
+
+    // Furniture (HouseInterior.js)
+    clay: 0xb8623c,
+    cloth: 0x2f7f86, // teal blanket
+    pillow: 0xf2ead6,
+    steel: 0xc9d2d8,
+    books: [0x2f7f86, 0xd2654c, 0xe2b84e],
+    rug: ["#8c2f3a", "#e2b84e", "#2f7f86"],
+    weave: ["#e8d9b0", "#b89a62"],
+    canvas: 0xd9cdb0, // empty pictures
   },
 };

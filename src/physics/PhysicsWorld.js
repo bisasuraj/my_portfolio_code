@@ -106,12 +106,14 @@ export class PhysicsWorld {
     const body = new CANNON.Body({
       type: CANNON.Body.STATIC,
       shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)),
+      // Must be set here: moving a fixed body later leaves its bounds behind,
+      // and things pass through it
+      position: new CANNON.Vec3(position.x, position.y, position.z),
+      quaternion: new CANNON.Quaternion(quaternion.x, quaternion.y, quaternion.z, quaternion.w),
       material: this.material("object"),
       collisionFilterGroup: blocksView ? GROUP.WALL : GROUP.OBJECT,
       collisionFilterMask: GROUP.CHARACTER | GROUP.OBJECT,
     });
-    body.position.copy(position);
-    body.quaternion.copy(quaternion);
     this.world.addBody(body);
     return body;
   }
