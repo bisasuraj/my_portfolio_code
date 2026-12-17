@@ -95,11 +95,11 @@ export class NameLetters {
       font,
       size,
       height: depth,
-      curveSegments: 8,
+      curveSegments: 4,
       bevelEnabled: true,
       bevelThickness: size * 0.05,
       bevelSize: size * 0.04,
-      bevelSegments: 3,
+      bevelSegments: 2,
     });
     // A letter with a tail stands on it, so "j" would tower over the rest:
     // shrink it to the height of a capital

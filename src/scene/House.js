@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
 import { toon, drawTexture } from "./toon.js";
+import { mergeMeshes } from "./mergeMeshes.js";
 import { HouseInterior } from "./HouseInterior.js";
 
 // ==========================================
@@ -42,6 +43,7 @@ export class House {
     this._buildLamp();
     this._buildMuggu();
     this.interior = new HouseInterior(this, ROOM); // furniture and picture frames
+    mergeMeshes(this.group, this.interior.pictures); // pictures change later, so keep them
 
     this._indoorView = {
       position: this.group.localToWorld(

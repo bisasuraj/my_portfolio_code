@@ -45,6 +45,7 @@ src/
 │   ├── NameLetters.js              # My name as physics letters
 │   ├── Yard.js                     # Path, two oil lamps, well, trees, grass, fireflies
 │   ├── WelcomeSign.js              # Wooden sign near the start
+│   ├── mergeMeshes.js              # Joins still meshes, for speed
 │   ├── toon.js                     # Shared anime-style shading
 │   └── TextElements.js             # Floating text and LinkedIn link
 ├── character/
