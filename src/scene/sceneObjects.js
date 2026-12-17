@@ -14,19 +14,5 @@
 //
 // The character starts at [0, 0, 0] facing +z.
 
-export const SCENE_OBJECTS = [
-  {
-    type: "box",
-    label: "DON'T\nDRAG\nME",
-    position: [34, 20, 18],
-    size: [10, 10, 10],
-    mass: 8,
-  },
-  {
-    type: "box",
-    label: "Hi again :)",
-    position: [-45, 50, 15],
-    size: [8, 8, 8],
-    mass: 5,
-  },
-];
+// Empty for now. Example: { type: "box", label: "Hi", position: [34, 20, 18], size: [10, 10, 10], mass: 8 }
+export const SCENE_OBJECTS = [];

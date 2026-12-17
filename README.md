@@ -14,7 +14,7 @@ An interactive 3D portfolio: walk a character around a small world built with Th
 | Space | Dance |
 | Click empty space | Toggle free orbit camera (mouse look) |
 | Run into the name | Letters fly apart; R puts them back (automatic on touch) |
-| Drag a crate or letter | Push it around (physics) |
+| Drag a letter | Push it around (physics) |
 | Touch: joystick | Walk; push fully to run |
 | Touch: swipe / pinch | Look around / zoom |
 
@@ -22,7 +22,7 @@ An interactive 3D portfolio: walk a character around a small world built with Th
 
 - Animation state machine (idle, walk, run, dance) with cross-fades
 - Third-person follow camera with a pointer-lock orbit mode
-- Physics with cannon-es: draggable crates and a character collider
+- Physics with cannon-es: draggable name letters and a character collider
 - 3D text and a clickable LinkedIn link
 - Character, textures and animations in one compressed 1.8 MB GLB (was 24 MB of FBX)
 - Loading screen with progress, shown until the model and all animations are ready
@@ -55,7 +55,7 @@ src/
 │       ├── AnimationProxy.js
 │       └── states/                 # State, Idle, Walk, Run, Dance
 ├── camera/ThirdPersonCamera.js     # Follow camera and orbit mode
-└── physics/PhysicsWorld.js         # cannon-es world, crates, character collider
+└── physics/PhysicsWorld.js         # cannon-es world, objects, character collider
 public/resources/                   # character.glb (model + animations), fonts, textures
 tools/convert-character/            # How character.glb was made from the original FBX (no Blender)
 ```
