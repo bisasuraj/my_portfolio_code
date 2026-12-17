@@ -73,4 +73,14 @@ export const PALETTE = {
     grass: [0x3f7f66, 0x4d8f6a, 0x35705f],
     flowers: [0xffd45a, 0xf08a6b, 0xf7f3e8],
   },
+
+  // Park (Park.js)
+  park: {
+    lawn: 0x3a6f62,
+    path: 0xa39a86,
+    pathEdge: 0x7d7566,
+    board: 0xe9dcbc, // empty boards
+    lotus: 0xf0a3b4,
+    lotusLeaf: 0x3f8560,
+  },
 };

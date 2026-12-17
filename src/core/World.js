@@ -5,6 +5,7 @@ import { SceneSetup } from '../scene/SceneSetup.js';
 import { TextElements } from '../scene/TextElements.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
 import { WelcomeSign } from '../scene/WelcomeSign.js';
+import { Park } from '../scene/Park.js';
 import { Yard } from '../scene/Yard.js';
 import { House } from '../scene/House.js';
 import { NameLetters } from '../scene/NameLetters.js';
@@ -38,6 +39,7 @@ export class World {
     this._LoadAnimatedModel();
     this._house = new House(this._scene, this._physics);
     this._yard = new Yard(this._scene, this._physics);
+    new Park(this._scene, this._physics, this._house.materials.tiles);
     new WelcomeSign(this._scene, this._physics);
     TextElements.loadAndCreateText(this._scene, (font) => {
       this._nameLetters = new NameLetters(this._scene, this._physics, font);

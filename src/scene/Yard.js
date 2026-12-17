@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
 import { toon } from "./toon.js";
+import { Scenery } from "./Scenery.js";
+import { isInPark } from "./Park.js";
 
 // ==========================================
 // THE YARD AROUND THE HOUSE
@@ -25,84 +27,21 @@ const BUSHES = [
 const GRASS = { count: 900, radius: 150, centre: [0, 95] };
 const FIREFLIES = 36;
 
-// Same "random" layout on every visit
-const createRandom = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-export class Yard {
+export class Yard extends Scenery {
   constructor(scene, physics) {
-    this._physics = physics;
-    this._random = createRandom(2024);
+    super(scene, physics, 2024);
     this._time = 0;
-    this.group = new THREE.Group();
-    scene.add(this.group);
-
-    const y = PALETTE.yard;
-    this._m = {
-      stone: toon(y.stone),
-      darkStone: toon(y.darkStone),
-      wood: toon(PALETTE.house.wood),
-      darkWood: toon(PALETTE.house.darkWood),
-      rope: toon(y.rope),
-      leaf: toon(0xffffff), // each leaf ball brings its own colour
-      grass: toon(0xffffff, { side: THREE.DoubleSide }),
-      flower: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      water: new THREE.MeshBasicMaterial({ color: color(y.water) }),
-      flame: new THREE.MeshBasicMaterial({ color: color(PALETTE.house.glow), fog: false }),
-    };
-    this._leaves = []; // { x, y, z, size, colour }
-    this._flowers = [];
+    this._m.rope = toon(PALETTE.yard.rope);
+    this._m.grass = toon(0xffffff, { side: THREE.DoubleSide });
 
     this._buildPath();
     this._buildOilLamps();
     this._buildWell();
     for (const tree of TREES) this._buildTree(tree);
     for (const bush of BUSHES) this._buildBush(...bush);
-    this._instance(new THREE.SphereGeometry(1, 18, 12), this._m.leaf, this._leaves, true);
-    this._instance(new THREE.IcosahedronGeometry(1, 0), this._m.flower, this._flowers, false);
+    this._plantAll();
     this._buildGrass();
     this._buildFireflies();
-  }
-
-  _between(min, max) {
-    return min + this._random() * (max - min);
-  }
-
-  _add(geometry, material, x, y, z) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.group.add(mesh);
-    return mesh;
-  }
-
-  _solid(size, [x, y, z]) {
-    this._physics.addFixedBox({
-      size,
-      position: new THREE.Vector3(x, y, z),
-      quaternion: new THREE.Quaternion(),
-      blocksView: false,
-    });
-  }
-
-  // One mesh for many copies. Items: { x, y, z, size (number or [x, y, z]), turn, colour }
-  _instance(geometry, material, items, castShadow) {
-    const mesh = new THREE.InstancedMesh(geometry, material, items.length);
-    const dummy = new THREE.Object3D();
-    items.forEach((item, i) => {
-      dummy.position.set(item.x, item.y, item.z);
-      dummy.rotation.set(0, item.turn ?? 0, 0);
-      const size = Array.isArray(item.size) ? item.size : [item.size, item.size, item.size];
-      dummy.scale.set(...size);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, color(item.colour));
-    });
-    mesh.castShadow = castShadow;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false; // its bounds only cover one copy
-    this.group.add(mesh);
-    return mesh;
   }
 
   // ---------- path and lamps ----------
@@ -136,23 +75,7 @@ export class Yard {
     this._flameSpots = spots;
     this._flames = this._instance(new THREE.SphereGeometry(0.38, 8, 8), this._m.flame, copies(1.7, 0xffffff), false);
 
-    // A pool of light on the ground round each lamp (cheaper than real lights)
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    glow.addColorStop(0, "rgba(255, 112, 26, 0.5)");
-    glow.addColorStop(1, "rgba(255, 112, 26, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 128, 128);
-    const material = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(canvas),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const pool = new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
-    this._instance(pool, material, copies(0.3, 0xffffff), false);
+    this._lightPools(spots, 11, 0.3);
   }
 
   // ---------- well ----------
@@ -202,76 +125,6 @@ export class Yard {
     this._solid([17, 14, 2], [x, 7, z]);
   }
 
-  // ---------- trees and bushes ----------
-
-  _buildTree({ x, z, size }) {
-    const trunk = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(1.4, 8, 0.6),
-      new THREE.Vector3(0.2, 16, -0.6),
-      new THREE.Vector3(1.8, 25, 0),
-    ]);
-    const bark = this._m.darkWood;
-    const parts = [
-      this._add(new THREE.TubeGeometry(trunk, 12, 1.9, 9), bark, x, 0, z),
-      this._add(new THREE.CylinderGeometry(1.9, 3.1, 3, 9), bark, x, 1.5 * size, z),
-    ];
-    // Two branches
-    for (const [dx, dy, dz] of [[9, 25, 3], [-8, 24, -3]]) {
-      const branch = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.4, 13, 0),
-        new THREE.Vector3(dx * 0.55, 18, dz * 0.5),
-        new THREE.Vector3(dx, dy, dz),
-      ]);
-      parts.push(this._add(new THREE.TubeGeometry(branch, 8, 0.95, 7), bark, x, 0, z));
-    }
-    for (const part of parts) part.scale.setScalar(size);
-
-    // Round clumps of leaves, darker underneath
-    const clumps = [
-      [0, 32, 0, 10], [10, 28, 3, 7.5], [-9, 28, -3, 8], [3, 27, -9, 7],
-      [-3, 28, 9, 7.2], [6, 37, -2, 6.5], [-6, 37, 2, 6], [0, 24, 0, 6.5],
-    ];
-    const shades = PALETTE.yard.leaves;
-    for (const [dx, dy, dz, r] of clumps) {
-      this._leaves.push({
-        x: x + dx * size,
-        y: dy * size,
-        z: z + dz * size,
-        size: [r * size, r * 0.82 * size, r * size],
-        colour: dy < 27.5 ? shades[0] : dy > 35 ? shades[2] : shades[1],
-      });
-    }
-    this._solid([4.2 * size, 20, 4.2 * size], [x, 10, z]);
-  }
-
-  _buildBush(x, z, size) {
-    const shades = PALETTE.yard.leaves;
-    const balls = [[0, 2.4, 0, 3.4], [2.9, 1.8, 0.8, 2.4], [-2.8, 1.9, -0.4, 2.6], [0.4, 1.7, 2.6, 2.2]];
-    balls.forEach(([dx, dy, dz, r], i) => {
-      this._leaves.push({
-        x: x + dx * size,
-        y: dy * size,
-        z: z + dz * size,
-        size: [r * size, r * 0.85 * size, r * size],
-        colour: shades[i % 2 ? 1 : 2],
-      });
-      // Flowers sit on the surface, on the upper half
-      for (let n = 0; n < 4; n++) {
-        const a = this._between(0, Math.PI * 2);
-        const up = this._between(0.15, 0.95);
-        const out = Math.sqrt(1 - up * up);
-        this._flowers.push({
-          x: x + (dx + Math.sin(a) * out * r) * size,
-          y: (dy + up * r * 0.85) * size,
-          z: z + (dz + Math.cos(a) * out * r) * size,
-          size: 0.4 * size,
-          colour: PALETTE.yard.flowers[n % PALETTE.yard.flowers.length],
-        });
-      }
-    });
-  }
-
   // ---------- grass ----------
 
   _buildGrass() {
@@ -319,6 +172,7 @@ export class Yard {
     if (Math.abs(x) < 11 && z > 84 && z < 150) return false;
     if (Math.hypot(x - WELL.x, z - WELL.z) < 9) return false;
     if (Math.abs(x) < 40 && z > 36 && z < 80) return false;
+    if (isInPark(x, z)) return false;
     return Math.hypot(x, z) > 9; // where she starts
   }
 

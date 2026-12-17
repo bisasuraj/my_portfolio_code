@@ -43,6 +43,8 @@ src/
 │   ├── House.js                    # Small Indian house she can walk into
 │   ├── HouseInterior.js            # Furniture and picture frames
 │   ├── NameLetters.js              # My name as physics letters
+│   ├── Scenery.js                  # Shared tools for the yard and park (trees, bushes, solid boxes)
+│   ├── Park.js                     # Gate, loop path, lotus pond, four empty boards
 │   ├── Yard.js                     # Path, two oil lamps, well, trees, grass, fireflies
 │   ├── WelcomeSign.js              # Wooden sign near the start
 │   ├── mergeMeshes.js              # Joins still meshes, for speed
