@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
-import { toon } from "./toon.js";
+import { toon, drawTexture } from "./toon.js";
 import { HouseInterior } from "./HouseInterior.js";
 
 // ==========================================
@@ -339,61 +339,31 @@ export class House {
   // ---------- muggu (rice-flour drawing on the ground) ----------
 
   _buildMuggu() {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1024;
-    const ctx = canvas.getContext("2d");
-    ctx.translate(512, 512);
-    ctx.strokeStyle = ctx.fillStyle = "#ffffff";
-    ctx.lineWidth = 11;
-    ctx.lineCap = "round";
+    // The simple everyday kind: five dots, and one line looping round them
+    const texture = drawTexture(512, 512, (ctx) => {
+      ctx.translate(256, 256);
+      ctx.strokeStyle = ctx.fillStyle = "#ffffff";
+      ctx.lineWidth = 13;
+      ctx.lineJoin = "round";
 
-    const dot = (x, y, r = 11) => {
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const around = (count, draw, offset = 0) => {
-      for (let i = 0; i < count; i++) {
-        ctx.save();
-        ctx.rotate(((i + offset) / count) * Math.PI * 2);
-        draw();
-        ctx.restore();
+      for (let i = 0; i <= 240; i++) {
+        const a = (i / 240) * Math.PI * 2;
+        ctx.lineTo(
+          128 * Math.cos(a) + 102 * Math.cos(3 * a),
+          128 * Math.sin(a) - 102 * Math.sin(3 * a)
+        );
       }
-    };
-    const petal = (from, to, width) => {
-      const mid = (from + to) / 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -from);
-      ctx.bezierCurveTo(width, -mid + 20, width * 0.7, -to + 50, 0, -to);
-      ctx.bezierCurveTo(-width * 0.7, -to + 50, -width, -mid + 20, 0, -from);
       ctx.stroke();
-    };
 
-    dot(0, 0, 18);
-    around(8, () => { petal(40, 220, 62); dot(0, -130); });
-    around(8, () => { petal(150, 350, 92); dot(0, -275, 13); }, 0.5);
-    // A single looping line woven round a ring of dots
-    ctx.beginPath();
-    for (let i = 0; i <= 720; i++) {
-      const a = (i / 720) * Math.PI * 2;
-      const r = 400 + 42 * Math.cos(a * 16);
-      ctx.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
-    }
-    ctx.stroke();
-    ctx.beginPath();
-    for (let i = 0; i <= 720; i++) {
-      const a = (i / 720) * Math.PI * 2;
-      const r = 400 - 42 * Math.cos(a * 16);
-      ctx.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
-    }
-    ctx.stroke();
-    around(16, () => dot(0, -400, 10));
-    around(16, () => dot(0, -480, 9), 0);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.anisotropy = 8;
+      for (const [x, y] of [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(30, 30),
+      new THREE.PlaneGeometry(11, 11),
       new THREE.MeshBasicMaterial({
         map: texture,
         color: color(PALETTE.house.muggu),
@@ -402,7 +372,7 @@ export class House {
       })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(0, 0.1, ROOM.depth / 2 + VERANDA.depth + 20);
+    mesh.position.set(0, 0.1, ROOM.depth / 2 + VERANDA.depth + 12);
     this.group.add(mesh);
   }
 }

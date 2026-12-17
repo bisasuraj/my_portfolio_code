@@ -10,8 +10,8 @@ import { toon } from "./toon.js";
 // around z = 165–215. On screen, +x is to the left.
 // Repeated things (stones, leaves, grass) are instanced: one draw call each.
 
-const PATH = { from: 88, to: 113 }; // name letters -> muggu
-const MUGGU = { z: 130, radius: 15 };
+const PATH = { from: 88, to: 130 }; // name letters -> muggu
+const LAMPS = [[11, 162.5], [-11, 162.5]]; // clay lamps either side of the door
 const WELL = { x: -56, z: 146 };
 const TREES = [
   { x: 60, z: 176, size: 1.25 },
@@ -124,21 +124,15 @@ export class Yard {
     this._instance(new THREE.CylinderGeometry(1, 1.06, 0.3, 9), toon(0xffffff), stones, false);
   }
 
-  // Little clay lamps (diyas) along the path and round the muggu
+  // Little clay lamps (diyas)
   _buildOilLamps() {
-    const spots = [];
-    for (let z = PATH.from + 1; z <= PATH.to - 4; z += 10) spots.push([8, z], [-8, z]);
-    for (const angle of [50, 90, 130, 230, 270, 310]) {
-      const a = THREE.MathUtils.degToRad(angle);
-      spots.push([Math.sin(a) * (MUGGU.radius + 4), MUGGU.z - Math.cos(a) * (MUGGU.radius + 4)]);
-    }
-
+    const spots = LAMPS;
     const bowl = new THREE.LatheGeometry(
       [[0, 0], [0.7, 0], [1.3, 0.5], [1.5, 1], [1.2, 0.95], [0, 0.6]].map(([r, y]) => new THREE.Vector2(r, y)),
       14
     );
     const copies = (y, colour) => spots.map(([x, z]) => ({ x, y, z, size: 1, colour }));
-    this._instance(bowl, toon(0xffffff), copies(0.05, PALETTE.house.clay), false);
+    this._instance(bowl, toon(0xffffff), copies(0.12, PALETTE.house.clay), false);
     this._flameSpots = spots;
     this._flames = this._instance(new THREE.SphereGeometry(0.38, 8, 8), this._m.flame, copies(1.7, 0xffffff), false);
 
@@ -323,7 +317,6 @@ export class Yard {
   _canGrow(x, z) {
     if (Math.abs(x) < 38 && z > 146 && z < 219) return false;
     if (Math.abs(x) < 11 && z > 84 && z < 150) return false;
-    if (Math.hypot(x, z - MUGGU.z) < MUGGU.radius + 6) return false;
     if (Math.hypot(x - WELL.x, z - WELL.z) < 9) return false;
     if (Math.abs(x) < 40 && z > 36 && z < 80) return false;
     return Math.hypot(x, z) > 9; // where she starts

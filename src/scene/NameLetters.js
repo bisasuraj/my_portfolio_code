@@ -15,7 +15,7 @@ import { PALETTE, color } from "./palette.js";
 // Layout: z = distance in front of where the character starts.
 const LINES = [
   { text: "B.Suraj", size: 13, depth: 3.5, z: 74 },
-  { text: "Software Developer", size: 5, depth: 2, z: 42 },
+  { text: "Software Engineer", size: 5, depth: 2, z: 42 },
 ];
 const CENTRE_X = -4;
 const FACING = Math.PI; // turned toward the character's start position
