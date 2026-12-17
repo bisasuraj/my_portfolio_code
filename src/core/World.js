@@ -39,7 +39,7 @@ export class World {
     this._LoadAnimatedModel();
     this._house = new House(this._scene, this._physics);
     this._yard = new Yard(this._scene, this._physics);
-    new Park(this._scene, this._physics, this._house.materials.tiles);
+    this._park = new Park(this._scene, this._physics, this._house.materials.tiles);
     new WelcomeSign(this._scene, this._physics);
     TextElements.loadAndCreateText(this._scene, (font) => {
       this._nameLetters = new NameLetters(this._scene, this._physics, font);
@@ -377,6 +377,7 @@ export class World {
 
     if (this._characterBody) this._nameLetters?.update(timeElapsedS, this._characterBody);
     this._yard.update(timeElapsedS);
+    this._park.update(timeElapsedS);
     this._physics.update(timeElapsedS);
 
     // 3. The visible model follows the physics body

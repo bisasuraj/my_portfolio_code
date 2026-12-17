@@ -124,7 +124,8 @@ export class Scenery {
 
   // ---------- trees and bushes ----------
 
-  _buildTree({ x, z, size }) {
+  // shades: leaf colours from underside to top
+  _buildTree({ x, z, size, shades = PALETTE.yard.leaves }) {
     const trunk = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(1.4, 8, 0.6),
@@ -152,7 +153,6 @@ export class Scenery {
       [0, 32, 0, 10], [10, 28, 3, 7.5], [-9, 28, -3, 8], [3, 27, -9, 7],
       [-3, 28, 9, 7.2], [6, 37, -2, 6.5], [-6, 37, 2, 6], [0, 24, 0, 6.5],
     ];
-    const shades = PALETTE.yard.leaves;
     for (const [dx, dy, dz, r] of clumps) {
       this._leaves.push({
         x: x + dx * size,
@@ -192,9 +192,29 @@ export class Scenery {
     });
   }
 
+  // Grass, 1 unit tall
+  _tuft() {
+    // A tuft: five thin blades leaning outwards
+    const points = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const [dx, dz] = [Math.sin(a), Math.cos(a)];
+      const height = 1 - (i % 3) * 0.2;
+      points.push(
+        new THREE.Vector3(dx * 0.15 - dz * 0.13, 0, dz * 0.15 + dx * 0.13),
+        new THREE.Vector3(dx * 0.15 + dz * 0.13, 0, dz * 0.15 - dx * 0.13),
+        new THREE.Vector3(dx * 0.55, height, dz * 0.55)
+      );
+    }
+    const tuft = new THREE.BufferGeometry().setFromPoints(points);
+    // Light every blade from above, so they don't flicker between bands
+    tuft.setAttribute("normal", new THREE.Float32BufferAttribute(points.flatMap(() => [0, 1, 0]), 3));
+    return tuft;
+  }
+
   // Call once, after the last tree and bush
   _plantAll() {
-    this._instance(new THREE.SphereGeometry(1, 18, 12), this._m.leaf, this._leaves, true);
+    this._instance(new THREE.SphereGeometry(1, 14, 9), this._m.leaf, this._leaves, true);
     this._instance(new THREE.IcosahedronGeometry(1, 0), this._m.flower, this._flowers, false);
   }
 }

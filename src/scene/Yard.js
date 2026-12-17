@@ -128,22 +128,6 @@ export class Yard extends Scenery {
   // ---------- grass ----------
 
   _buildGrass() {
-    // A tuft: five thin blades leaning outwards
-    const points = [];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const [dx, dz] = [Math.sin(a), Math.cos(a)];
-      const height = 1 - (i % 3) * 0.2;
-      points.push(
-        new THREE.Vector3(dx * 0.15 - dz * 0.13, 0, dz * 0.15 + dx * 0.13),
-        new THREE.Vector3(dx * 0.15 + dz * 0.13, 0, dz * 0.15 - dx * 0.13),
-        new THREE.Vector3(dx * 0.55, height, dz * 0.55)
-      );
-    }
-    const tuft = new THREE.BufferGeometry().setFromPoints(points);
-    // Light every blade from above, so they don't flicker between bands
-    tuft.setAttribute("normal", new THREE.Float32BufferAttribute(points.flatMap(() => [0, 1, 0]), 3));
-
     const tufts = [];
     while (tufts.length < GRASS.count) {
       // Grows in patches: pick a spot, then scatter tufts round it
@@ -163,7 +147,7 @@ export class Yard extends Scenery {
         });
       }
     }
-    this._instance(tuft, this._m.grass, tufts, false);
+    this._instance(this._tuft(), this._m.grass, tufts, false);
   }
 
   // Keeps grass off the house, path, muggu, well and the name letters

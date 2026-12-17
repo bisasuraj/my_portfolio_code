@@ -76,11 +76,20 @@ export const PALETTE = {
 
   // Park (Park.js)
   park: {
-    lawn: 0x3a6f62,
-    path: 0xa39a86,
-    pathEdge: 0x7d7566,
+    lawn: [0x33635a, 0x3d7565], // edge, middle
+    paving: ["#b3a78f", "#a3967e", "#c0b49c", "#988b75"],
+    pavingGap: "#6f6655",
+    pathEdge: 0x6f6655,
+    bank: 0x9c9077, // sand round the pond
+    water: [0x2b5a78, 0x234a68], // edge, deep
     board: 0xe9dcbc, // empty boards
     lotus: 0xf0a3b4,
     lotusLeaf: 0x3f8560,
+    reed: [0x4d8f6a, 0x3f7f66],
+    blossom: [0xb5607f, 0xd98aa3, 0xf2b6c4], // underside to top
+    petal: 0xffc4d2,
+    ashoka: [0x27594a, 0x2f6b52],
+    hills: [0x27495a, 0x2b5160],
+    flowers: [0xf2b6c4, 0xffd45a, 0xf7f3e8, 0xb79be0],
   },
 };
