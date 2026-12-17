@@ -18,7 +18,7 @@ export const SCENE_OBJECTS = [
   {
     type: "box",
     label: "DON'T\nDRAG\nME",
-    position: [15, 20, 15],
+    position: [34, 20, 18],
     size: [10, 10, 10],
     mass: 8,
   },

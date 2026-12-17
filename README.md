@@ -13,7 +13,8 @@ An interactive 3D portfolio: walk a character around a small world built with Th
 | Shift (hold) | Run |
 | Space | Dance |
 | Click empty space | Toggle free orbit camera (mouse look) |
-| Drag a crate | Push it around (physics) |
+| Run into the name | Letters fly apart; R puts them back (automatic on touch) |
+| Drag a crate or letter | Push it around (physics) |
 | Touch: joystick | Walk; push fully to run |
 | Touch: swipe / pinch | Look around / zoom |
 
@@ -39,7 +40,8 @@ src/
 ├── core/World.js                   # Scene, physics, character and camera; game loop
 ├── scene/
 │   ├── SceneSetup.js               # Renderer, camera, lights, ground
-│   └── TextElements.js             # 3D text and LinkedIn link
+│   ├── NameLetters.js              # My name as physics letters
+│   └── TextElements.js             # Floating text and LinkedIn link
 ├── character/
 │   ├── CharacterController.js      # Model/animation loading, movement, loading screen
 │   ├── CharacterInput.js           # Keyboard and virtual joystick

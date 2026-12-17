@@ -52,6 +52,12 @@ export const PHYSICS_CONFIG = {
     ],
   },
 
+  // Letters of the name (scene/NameLetters.js). When she hits one faster than
+  // popSpeed (so only when running), every letter within popRadius is blown up
+  // (popUp) and away from her (popOut), in units/s, and spins (popSpin,
+  // radians/s). It fades with distance and scales with her speed.
+  letters: { mass: 4, popSpeed: 20, popRadius: 24, popUp: 50, popOut: 30, popSpin: 9 },
+
   // Mouse/touch dragging: a held object is steered toward the pointer.
   // followSpeed: how quickly it catches up (higher = snappier, per second).
   // maxSpeed: speed cap in units/s, so a fast flick can't fling it away.

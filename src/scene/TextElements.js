@@ -2,20 +2,20 @@ import * as THREE from "three";
 import { PALETTE, color } from "./palette.js";
 import { IS_TOUCH } from "../core/device.js";
 import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
-import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry";
 
 export class TextElements {
   static linkedInIcon = null;
   static linkedInText = null;
 
-  static loadAndCreateText(scene) {
+  // onNameFont receives the font for the name letters (see NameLetters.js)
+  static loadAndCreateText(scene, onNameFont) {
     const loader = new FontLoader();
 
     loader.load("resources/font/optimer_bold.typeface.json", (font3d) => {
       loader.load("resources/font/helvetiker_regular.typeface.json", (font) => {
         TextElements._createWelcomeText(scene, font);
         TextElements._createInstructionText(scene, font);
-        TextElements._create3DNameText(scene, font3d);
+        onNameFont(font3d);
         TextElements._createLinkedInSection(scene, font);
       });
     });
@@ -54,8 +54,8 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
     });
 
     const instructions = IS_TOUCH
-      ? "Stick: walk, push fully to run\nSwipe: look around\nPinch: zoom"
-      : "use Arrow keys to move\nand\nhold Shift to run";
+      ? "Stick: walk, push fully to run\nSwipe: look around\nPinch: zoom\nRun into my name!"
+      : "use Arrow keys to move\nand\nhold Shift to run\n\nRun into my name!\n(R puts it back)";
     const shapes = font.generateShapes(instructions, 2);
     const geometry = new THREE.ShapeGeometry(shapes);
     const text = new THREE.Mesh(geometry, material);
@@ -63,34 +63,6 @@ const message = "Welcome I’m thrilled to have you here! \n\n" +
     text.rotateY(110);
     text.position.set(-40, 18, 70);
     scene.add(text);
-  }
-
-  static _create3DNameText(scene, font3d) {
-    const textGeometry = new TextGeometry("B.Suraj\n   Software Developer", {
-      font: font3d,
-      size: 4,
-      height: 0.2,
-      curveSegments: 10,
-      bevelEnabled: true,
-      bevelThickness: 0.26,
-      bevelSize: 0.26,
-      bevelOffset: 0,
-      bevelSegments: 5,
-    });
-    
-    const material = new THREE.MeshPhongMaterial({
-      color: color(PALETTE.nameText),
-      emissive: color(PALETTE.nameGlow),
-      fog: false,
-      opacity: 0.84,
-      transparent: true,
-    });
-
-    const nameText = new THREE.Mesh(textGeometry, material);
-
-    nameText.rotateY(110);
-    nameText.position.set(15, 17, 20);
-    scene.add(nameText);
   }
 
 static _createLinkedInSection(scene, font) {

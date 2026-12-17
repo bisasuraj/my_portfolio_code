@@ -63,14 +63,15 @@ export class PhysicsWorld {
   // ---------- objects ----------
 
   // Creates one object from a sceneObjects.js entry. Returns { body, mesh }.
-  addObject(def, scene) {
+  // Pass a material to use it instead of the default coloured one.
+  addObject(def, scene, material = null) {
     const factory = SHAPES[def.type];
     if (!factory) throw new Error(`Unknown physics object type: ${def.type}`);
 
     const { shape, geometry } = factory(def);
     const mesh = new THREE.Mesh(
       geometry,
-      new THREE.MeshStandardMaterial({ color: color(def.color ?? PALETTE.object), roughness: 0.7, metalness: 0.1 })
+      material ?? new THREE.MeshStandardMaterial({ color: color(def.color ?? PALETTE.object), roughness: 0.7, metalness: 0.1 })
     );
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -163,6 +164,10 @@ export class PhysicsWorld {
     return body;
   }
 
+  isCharacter(body) {
+    return body.collisionFilterGroup === GROUP.CHARACTER;
+  }
+
   // Before stepping: accelerate the body toward the controller's desired velocity.
   // The change per frame is capped by maxAcceleration, so her pushing force is
   // limited (mass × maxAcceleration). Light objects get shoved; heavy ones,
@@ -249,5 +254,9 @@ const SHAPES = {
       shape: new CANNON.Sphere(r),
       geometry: new THREE.SphereGeometry(r, 32, 16),
     };
+  },
+  // A ready-made letter geometry with a box around it
+  letter(def) {
+    return { shape: SHAPES.box(def).shape, geometry: def.geometry };
   },
 };

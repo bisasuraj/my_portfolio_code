@@ -4,6 +4,7 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera.js';
 import { SceneSetup } from '../scene/SceneSetup.js';
 import { TextElements } from '../scene/TextElements.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { NameLetters } from '../scene/NameLetters.js';
 import { SCENE_OBJECTS } from '../scene/sceneObjects.js';
 
 export class World {
@@ -32,7 +33,9 @@ export class World {
 
     // Load character and environment
     this._LoadAnimatedModel();
-    TextElements.loadAndCreateText(this._scene);
+    TextElements.loadAndCreateText(this._scene, (font) => {
+      this._nameLetters = new NameLetters(this._scene, this._physics, font);
+    });
 
     // Add physics objects listed in scene/sceneObjects.js
     this._addPhysicsObjects();
@@ -361,6 +364,7 @@ export class World {
       this._physics.dragToward(this._draggedBody, this._dragTarget);
     }
 
+    if (this._characterBody) this._nameLetters?.update(timeElapsedS, this._characterBody);
     this._physics.update(timeElapsedS);
 
     // 3. The visible model follows the physics body
