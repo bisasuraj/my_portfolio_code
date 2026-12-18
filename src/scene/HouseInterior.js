@@ -36,7 +36,6 @@ export class HouseInterior {
       pillow: toon(h.pillow),
       steel: toon(h.steel),
       books: h.books.map((hex) => toon(hex)),
-      night: new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.skyTop) }),
       shade: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }),
     };
   }
@@ -194,7 +193,6 @@ export class HouseInterior {
     for (const side of [-1, 1]) {
       const x = side * wall;
       const inward = -side;
-      this._house._box(m.night, [0.2, size, size], [x + inward * 0.1, 13, 0]);
       for (const s of [-1, 1]) {
         this._house._box(m.darkWood, [1, size + 2.4, 1.2], [x + inward * 0.3, 13, s * 5.6]);
         this._house._box(m.darkWood, [1, 1.2, size + 2.4], [x + inward * 0.3, 13 + s * 5.6, 0]);

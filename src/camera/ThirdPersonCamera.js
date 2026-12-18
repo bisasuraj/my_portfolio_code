@@ -36,8 +36,10 @@ export class ThirdPersonCamera {
 
     this.followPaused = false; // set by World.js where there's no room to swing
 
-    // Fixed view (rooms): { position, direction } or null for the normal camera
-    this._fixedView = null;
+    // Indoors the camera moves in close and stays under the ceiling
+    this._room = null; // { ceiling } while she is inside, see setIndoors
+    this._indoorBlend = 0; // 0 outside, 1 indoors; eases between them
+    this._indoorDistance = 24;
 
     // Mouse tracking for orbital camera
     this._mouseSensitivity = 0.002;
@@ -146,39 +148,29 @@ export class ThirdPersonCamera {
 
   // Two-finger pinch: scale > 1 means the fingers moved apart (zoom in)
   pinch(scale) {
-    if (this._fixedView) return;
     this._zoom = Math.max(0.5, Math.min(2, this._zoom / scale));
   }
 
   // Portrait screens are narrow, so stand further back to fit the same scene
   get _viewDistance() {
     const portrait = IS_TOUCH && this._camera.aspect < 1;
-    return this._distance * this._zoom * (portrait ? 2.1 : 1);
+    const outside = this._distance * this._zoom * (portrait ? 2.1 : 1);
+    const inside = this._indoorDistance * THREE.MathUtils.clamp(this._zoom, 0.7, 1.3);
+    return THREE.MathUtils.lerp(outside, inside, this._indoorBlend);
   }
 
-  // Switch to a fixed view, or back to the normal camera with null. Both are
-  // cuts, and the normal camera starts out looking the same way as the fixed
-  // one did, so "away from the camera" never flips while she is walking.
-  setFixedView(view) {
-    if (view === this._fixedView) return;
-    if (!view) {
-      const { direction } = this._fixedView;
-      this._azimuthAngle = Math.atan2(-direction.x, -direction.z);
-      this._polarAngle = Math.PI / 3;
-      this._sinceMouseLook = Infinity;
-    }
-    this._fixedView = view;
-    this._cut = true; // the next Update jumps instead of gliding
+  // room: { ceiling } while she is indoors, or null. The camera eases in close.
+  setIndoors(room) {
+    this._room = room;
   }
 
   // Which way is "up" on the joystick: the direction the camera looks, as a turn around y
   get heading() {
-    const view = this._fixedView?.direction ?? this._camera.getWorldDirection(new THREE.Vector3());
+    const view = this._camera.getWorldDirection(new THREE.Vector3());
     return Math.atan2(view.x, view.z);
   }
 
   _rotate(azimuth, polar) {
-    if (this._fixedView) return;
     this._azimuthAngle -= azimuth;
     this._polarAngle -= polar;
 
@@ -207,23 +199,6 @@ export class ThirdPersonCamera {
     this._azimuthAngle += turn * (1 - Math.exp(-this._followSpeed * timeElapsed));
   }
 
-  // Turns on the spot to keep her in view, aiming a little ahead of her
-  _updateFixedView(characterPos, timeElapsed) {
-    const { position, direction } = this._fixedView;
-    const aim = new THREE.Vector3(0, 9, 5).applyQuaternion(this._params.target.Rotation).add(characterPos);
-
-    // Never aim straight down or behind the camera, or the picture would spin
-    const minAhead = 9;
-    const ahead = aim.clone().sub(position).dot(direction);
-    if (ahead < minAhead) aim.addScaledVector(direction, minAhead - ahead);
-
-    const t = this._cut ? 1 : 1 - Math.exp(-5 * timeElapsed);
-    this._cut = false;
-    this._currentLookat.lerp(aim, t);
-    this._camera.position.copy(position);
-    this._camera.lookAt(this._currentLookat);
-  }
-
   // Pulls the camera in front of any wall between it and her
   _avoidWalls(characterPos) {
     const head = new THREE.Vector3(0, 12, 0).add(characterPos);
@@ -231,7 +206,7 @@ export class ThirdPersonCamera {
     if (distance === null) return;
 
     const direction = this._currentPosition.clone().sub(head).normalize();
-    const room = Math.max(distance - 1, 0);
+    const room = Math.max(distance - 1.5, 0);
     this._camera.position.copy(head).addScaledVector(direction, room);
     // Very close: rise above her, rather than looking through her head
     this._camera.position.y += Math.max(0, 12 - room) * 0.8;
@@ -247,18 +222,19 @@ export class ThirdPersonCamera {
     const characterPos = this._params.target.Position;
     if (!characterPos) return;
 
-    if (this._fixedView) {
-      this._updateFixedView(characterPos, timeElapsed);
-      return;
-    }
+    const goal = this._room ? 1 : 0;
+    this._indoorBlend += (goal - this._indoorBlend) * (1 - Math.exp(-4 * timeElapsed));
 
     this._followBehind(timeElapsed);
 
     // Calculate camera position based on spherical coordinates
     const distance = this._viewDistance;
-    const x = distance * Math.sin(this._polarAngle) * Math.sin(this._azimuthAngle);
-    const y = distance * Math.cos(this._polarAngle);
-    const z = distance * Math.sin(this._polarAngle) * Math.cos(this._azimuthAngle);
+    // Indoors, don't look straight down or up from the floor: she'd be cut off
+    const b = this._indoorBlend;
+    const polar = THREE.MathUtils.clamp(this._polarAngle, 0.1 + 0.5 * b, 1.5 - 0.2 * b);
+    const x = distance * Math.sin(polar) * Math.sin(this._azimuthAngle);
+    const y = distance * Math.cos(polar);
+    const z = distance * Math.sin(polar) * Math.cos(this._azimuthAngle);
 
     // Apply smooth interpolation for camera movement
     const targetPosition = new THREE.Vector3(
@@ -268,19 +244,22 @@ export class ThirdPersonCamera {
     );
 
     // Look ahead of the character in the direction they're facing
-    const lookAheadDistance = 10; // How far ahead to look (adjust this value)
-    const lookAtOffset = new THREE.Vector3(0, 5, lookAheadDistance); // (x, y, z) offset
+    // Indoors, look closer and higher: at her, not the floor
+    const lookAheadDistance = 10 - 6 * this._indoorBlend;
+    const lookAtOffset = new THREE.Vector3(0, 5 + 6 * this._indoorBlend, lookAheadDistance);
     lookAtOffset.applyQuaternion(this._params.target.Rotation); // Apply character's rotation
     const lookAtTarget = characterPos.clone().add(lookAtOffset);
 
     // Smooth camera movement
-    const t = this._cut ? 1 : 1.0 - Math.pow(0.001, timeElapsed);
-    this._cut = false;
+    const t = 1.0 - Math.pow(0.001, timeElapsed);
     this._currentPosition.lerp(targetPosition, t);
     this._currentLookat.lerp(lookAtTarget, t);
 
     this._camera.position.copy(this._currentPosition);
     this._avoidWalls(characterPos);
+    if (this._room) {
+      this._camera.position.y = Math.min(this._camera.position.y, this._room.ceiling - 2);
+    }
     this._camera.lookAt(this._currentLookat);
   }
 

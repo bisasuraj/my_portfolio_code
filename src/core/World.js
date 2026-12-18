@@ -390,7 +390,7 @@ export class World {
     if (this._thirdPersonCamera) {
       if (this._characterBody) {
         const position = this._controls.Position;
-        this._thirdPersonCamera.setFixedView(this._house.updateView(position));
+        this._thirdPersonCamera.setIndoors(this._house.isInside(position) ? this._house.room : null);
         this._thirdPersonCamera.followPaused = this._house.isOnVeranda(position);
       }
       this._thirdPersonCamera.Update(timeElapsedS);

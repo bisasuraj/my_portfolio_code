@@ -16,9 +16,9 @@ const PATH = { from: 88, to: 130 }; // name letters -> muggu
 const LAMPS = [[11, 162.5], [-11, 162.5]]; // clay lamps either side of the door
 const WELL = { x: -56, z: 146 };
 const TREES = [
-  { x: 60, z: 176, size: 1.25 },
-  { x: -64, z: 206, size: 1.05 },
-  { x: 92, z: 134, size: 0.8 },
+  { x: 60, z: 176, size: 1.62 },
+  { x: -64, z: 206, size: 1.37 },
+  { x: 92, z: 134, size: 1.04 },
 ];
 const BUSHES = [
   [39, 160, 1], [42, 168, 0.75], [-39, 168, 0.95], [-41, 177, 0.7],

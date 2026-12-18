@@ -19,11 +19,22 @@ const ROOM = { width: 60, depth: 50, height: 26, wall: 2 };
 const DOOR = { width: 16, height: 22 };
 const VERANDA = { depth: 15, eave: 19, overhang: 4 };
 const ROOF = { overhang: 5, rise: 20, ridge: 30 };
-// Inside, the camera sits above the doorway and only turns to follow her
-const INDOOR_CAMERA = { y: 23.5, fromFrontWall: 2.5 };
 // She counts as inside once past `enter`, until she comes back past `leave`
-// (distance from the front wall; the gap stops the view flickering between them)
+// (distance from the front wall; the gap stops the camera flickering between them)
 const THRESHOLD = { enter: 11, leave: 6 };
+
+// Open windows: you can see in and out. Frames and bars are in _buildWindows.
+const WINDOW = { w: 10, h: 10, y: 13 };
+const WINDOWS = (() => {
+  const front = ROOM.depth / 2 + ROOM.wall / 2;
+  const side = ROOM.width / 2 + ROOM.wall / 2;
+  return [
+    { x: -19, z: front, turn: 0, alongX: true },
+    { x: 19, z: front, turn: 0, alongX: true },
+    { x: -side, z: 0, turn: -Math.PI / 2, alongX: false },
+    { x: side, z: 0, turn: Math.PI / 2, alongX: false },
+  ];
+})();
 
 const SEGMENTS = 14;
 
@@ -46,28 +57,22 @@ export class House {
     this.interior = new HouseInterior(this, ROOM); // furniture and picture frames
     mergeMeshes(this.group, this.interior.pictures); // pictures change later, so keep them
 
-    this._indoorView = {
-      position: this.group.localToWorld(
-        new THREE.Vector3(0, INDOOR_CAMERA.y, ROOM.depth / 2 - INDOOR_CAMERA.fromFrontWall)
-      ),
-      direction: new THREE.Vector3(0, 0, -1).applyQuaternion(this.group.quaternion), // into the room
-    };
+    this.room = { ceiling: ROOM.height }; // for the indoor camera
 
     scene.add(this.group);
   }
 
   // ---------- where she is ----------
 
-  // Call once a frame. Returns the fixed camera view while she is in the room,
-  // or null when she is outside.
-  updateView(position) {
+  // True while she is in the room
+  isInside(position) {
     const { x, z } = this.group.worldToLocal(position.clone());
     // The margin only matters in line with the doorway; the corners are always inside
     const atDoor = Math.abs(x) < DOOR.width / 2 + 2;
     const margin = !atDoor ? 0 : this._isInside ? THRESHOLD.leave : THRESHOLD.enter;
     this._isInside =
       Math.abs(x) < ROOM.width / 2 && z > -ROOM.depth / 2 && z < ROOM.depth / 2 - margin;
-    return this._isInside ? this._indoorView : null;
+    return this._isInside;
   }
 
   // In the doorway or under the veranda roof, where the camera has no room to swing
@@ -134,7 +139,7 @@ export class House {
       [sideWidth, wall, sideX, depth / 2],
     ];
     for (const [w, d, x, z] of pieces) {
-      this._box(m.wall, [w, height, d], [x, height / 2, z]);
+      this._wallWithWindows([w, d], [x, z]);
       this._box(m.band, [w + 0.5, 4, d + 0.5], [x, 2, z]); // painted red band
       this._solid([w, height, d], [x, height / 2, z]);
     }
@@ -159,19 +164,41 @@ export class House {
     floor.castShadow = false;
   }
 
+  // A wall piece with an opening wherever a window is (see WINDOWS)
+  _wallWithWindows([w, d], [x, z]) {
+    const m = this.materials;
+    const height = ROOM.height;
+    const alongX = w > d;
+    const [length, centre] = alongX ? [w, x] : [d, z];
+    const holes = WINDOWS.filter((spot) =>
+      alongX ? spot.alongX && Math.abs(spot.z - z) < 2 && Math.abs(spot.x - x) < w / 2
+             : !spot.alongX && Math.abs(spot.x - x) < 2 && Math.abs(spot.z - z) < d / 2
+    ).map((spot) => (alongX ? spot.x : spot.z));
+
+    // [start, end] along the wall, and [bottom, top]
+    const piece = (from, to, bottom, top) => {
+      const size = to - from;
+      if (size <= 0) return;
+      const mid = (from + to) / 2;
+      const [px, pz] = alongX ? [mid, z] : [x, mid];
+      this._box(m.wall, alongX ? [size, top - bottom, d] : [w, top - bottom, size], [px, (top + bottom) / 2, pz]);
+    };
+    const half = WINDOW.w / 2;
+    const [low, high] = [WINDOW.y - WINDOW.h / 2, WINDOW.y + WINDOW.h / 2];
+    let start = centre - length / 2;
+    for (const hole of holes.sort((a, b) => a - b)) {
+      piece(start, hole - half, 0, height);
+      piece(hole - half, hole + half, 0, low);
+      piece(hole - half, hole + half, high, height);
+      start = hole + half;
+    }
+    piece(start, centre + length / 2, 0, height);
+  }
+
   _buildWindows() {
     const m = this.materials;
-    const size = { w: 10, h: 10, y: 13 };
-    const front = ROOM.depth / 2 + ROOM.wall / 2;
-    const side = ROOM.width / 2 + ROOM.wall / 2;
-    const spots = [
-      { x: -19, z: front, turn: 0 },
-      { x: 19, z: front, turn: 0 },
-      { x: -side, z: 0, turn: -Math.PI / 2 },
-      { x: side, z: 0, turn: Math.PI / 2 },
-    ];
-
-    for (const spot of spots) {
+    const size = WINDOW;
+    for (const spot of WINDOWS) {
       const pane = new THREE.Group();
       pane.position.set(spot.x, size.y, spot.z);
       pane.rotation.y = spot.turn;
@@ -182,7 +209,6 @@ export class House {
         mesh.position.set(x, y, z);
         pane.add(mesh);
       };
-      part(m.glow, size.w, size.h, 0.2, 0, 0, 0.1);
       for (const s of [-1, 1]) {
         part(m.darkWood, 1.2, size.h + 2.4, 1.2, (s * (size.w + 1.2)) / 2, 0, 0.3);
         part(m.darkWood, size.w + 2.4, 1.2, 1.2, 0, (s * (size.h + 1.2)) / 2, 0.3);

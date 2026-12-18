@@ -54,6 +54,7 @@ const BENCHES = [
 ];
 const LANTERNS = [[-110, 43], [-146, -14], [-211, 18], [-187, 84], [-279, 82]];
 
+const TREE_SCALE = 1.45; // all park trees; they looked small next to her
 const BLOSSOMS = [
   { at: [-118, -14], size: 1.05 }, { at: [-236, 98], size: 1.15 }, { at: [-146, 92], size: 0.95 },
   { at: [-262, 12], size: 1 }, { at: [-186, -40], size: 1.1 },
@@ -123,10 +124,7 @@ export class Park extends Scenery {
       floor: toon(PALETTE.house.floor),
       board: toon(p.board, { emissive: color(p.board).multiplyScalar(0.22) }), // glows a little, to read at night
       lotus: toon(p.lotus, { side: THREE.DoubleSide }),
-      // Offset, so the water (see _flat) doesn't cover the leaves
-      lotusLeaf: toon(p.lotusLeaf, {
-        side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -60,
-      }),
+      lotusLeaf: toon(p.lotusLeaf, { side: THREE.DoubleSide }),
     });
 
     this._buildGround();
@@ -141,8 +139,8 @@ export class Park extends Scenery {
     for (const bench of BENCHES) this._buildBench(bench);
     this._buildLanterns();
 
-    for (const { at: [x, z], size } of BLOSSOMS) this._buildTree({ x, z, size, shades: p.blossom });
-    for (const { at: [x, z], size } of TREES) this._buildTree({ x, z, size });
+    for (const { at: [x, z], size } of BLOSSOMS) this._buildTree({ x, z, size: size * TREE_SCALE, shades: p.blossom });
+    for (const { at: [x, z], size } of TREES) this._buildTree({ x, z, size: size * TREE_SCALE });
     for (const [x, z] of ASHOKAS) this._buildAshoka(x, z);
     for (const [x, z] of BUSHES) this._buildBush(x, z, this._between(0.8, 1.25));
     this._plantFlowers();
@@ -156,13 +154,10 @@ export class Park extends Scenery {
 
   // Flat things just above the ground; `layer` decides which one is on top
   _flat(geometry, material, layer) {
-    Object.assign(material, {
-      depthWrite: false, // drawn in layer order instead, so nothing flickers
-      polygonOffset: true,
-      polygonOffsetFactor: -layer,
-      polygonOffsetUnits: -layer * 4,
-    });
-    const mesh = this._add(geometry, material, 0, 0.03 * layer, 0);
+    // Real height gaps (not a depth-offset trick, which far away let the water
+    // show through the bridge). No depth writes, so they draw in layer order.
+    material.depthWrite = false;
+    const mesh = this._add(geometry, material, 0, 0.06 * layer, 0);
     mesh.castShadow = false;
     mesh.renderOrder = layer;
     return mesh;
@@ -438,7 +433,7 @@ export class Park extends Scenery {
         const d = 1.4 + Math.sqrt(i) * 2.5;
         const [lx, lz] = [x + Math.sin(a) * d, z + Math.cos(a) * d];
         const size = this._between(1.3, 2.4);
-        const pad = this._add(leaf.clone(), this._m.lotusLeaf, lx, 0.36 + i * 0.01, lz);
+        const pad = this._add(leaf.clone(), this._m.lotusLeaf, lx, 0.62 + i * 0.004, lz);
         pad.scale.set(size, 1, size);
         pad.rotation.y = this._between(0, Math.PI * 2);
         pad.castShadow = false;
@@ -469,11 +464,11 @@ export class Park extends Scenery {
       const planks = Math.round(length / 1.9);
       for (let i = 0; i < planks; i++) {
         const pz = -length / 2 + (i + 0.5) * (length / planks);
-        this._box(i % 3 ? m.wood : m.darkWood, [width, 0.4, length / planks - 0.22], [0, 0.34, pz]);
+        this._box(i % 3 ? m.wood : m.darkWood, [width, 0.4, length / planks - 0.22], [0, 0.8, pz]);
       }
       for (const side of [-1, 1]) {
         const rail = side * (width / 2);
-        this._box(m.darkWood, [0.9, 0.7, length], [rail, 0.5, 0]);
+        this._box(m.darkWood, [0.9, 0.9, length], [rail, 0.7, 0]);
         for (let i = 0; i <= 5; i++) {
           const pz = -length / 2 + (i / 5) * length;
           this._box(m.darkWood, [1.1, i % 5 ? 5 : 6.6, 1.1], [rail, (i % 5 ? 5 : 6.6) / 2, pz]);
@@ -528,7 +523,7 @@ export class Park extends Scenery {
   // Ashoka: tall and slim, drooping leaves in layers
   _buildAshoka(x, z) {
     const shades = PALETTE.park.ashoka;
-    const size = this._between(0.85, 1.1);
+    const size = this._between(0.85, 1.1) * TREE_SCALE;
     this._add(new THREE.CylinderGeometry(0.7, 1.1, 8, 8), this._m.darkWood, x, 4, z);
     for (let i = 0; i < 6; i++) {
       const wide = [3.6, 4, 3.7, 3.1, 2.4, 1.5][i] * size;
@@ -597,9 +592,9 @@ export class Park extends Scenery {
   _buildPetals() {
     this._petals = BLOSSOMS.flatMap(({ at: [x, z], size }) =>
       Array.from({ length: 12 }, () => ({
-        x: x + this._between(-13, 13) * size,
-        z: z + this._between(-13, 13) * size,
-        top: 27 * size,
+        x: x + this._between(-13, 13) * size * TREE_SCALE,
+        z: z + this._between(-13, 13) * size * TREE_SCALE,
+        top: 27 * size * TREE_SCALE,
         phase: this._between(0, 100),
         speed: this._between(1.6, 2.8),
       }))
